@@ -10,11 +10,33 @@ import {
 
 const LOGO_URL = 'https://www.modasmelomerezco.es/logo.png';
 
-const DEFAULT_ADMIN_ORDER_EMAIL = 'infobenalumox@gmail.com';
+const DEFAULT_ADMIN_ORDER_EMAILS = [
+  'infobenalumox@gmail.com',
+  'albertosanzdev@gmail.com',
+] as const;
+
+/**
+ * Destinatarios de avisos de pedido al admin.
+ * Siempre incluye Isa + Alberto; ADMIN_ORDER_EMAIL puede añadir más (coma/punto-y-coma).
+ */
+export function getAdminOrderNotifyEmails(): string[] {
+  const configured = process.env.ADMIN_ORDER_EMAIL?.trim();
+  const fromEnv = configured
+    ? configured
+        .split(/[,;]/)
+        .map((email) => email.trim().toLowerCase())
+        .filter((email) => email.includes('@'))
+    : [];
+  return [
+    ...new Set([
+      ...DEFAULT_ADMIN_ORDER_EMAILS.map((email) => email.toLowerCase()),
+      ...fromEnv,
+    ]),
+  ];
+}
 
 export function getAdminOrderNotifyEmail(): string {
-  const configured = process.env.ADMIN_ORDER_EMAIL?.trim();
-  return configured || DEFAULT_ADMIN_ORDER_EMAIL;
+  return getAdminOrderNotifyEmails().join(', ');
 }
 
 function createGmailTransporter() {

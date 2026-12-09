@@ -272,6 +272,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   </p>
                 ) : (
                   <>
+                    {order.cancel_requested_at && (
+                      <p className="text-[9px] font-black uppercase tracking-widest text-yellow-600">
+                        El cliente ha solicitado cancelar este pedido
+                      </p>
+                    )}
                     <p className="text-xs text-gray-500 font-bold leading-relaxed">
                       Devuelve el importe total ({Number(order.total_amount || 0).toFixed(2)}€) al cliente a través de Redsys.
                       Más adelante ampliaremos el módulo de devoluciones (parciales, stock, etc.).

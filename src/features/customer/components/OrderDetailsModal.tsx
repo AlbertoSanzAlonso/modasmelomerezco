@@ -1,5 +1,5 @@
 import React from 'react';
-import { X } from 'lucide-react';
+import { Undo2, X } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import type { Order, Customer } from '@/types';
 import { OrderLinePricing } from '@/components/orders/OrderLinePricing';
@@ -11,18 +11,26 @@ import {
   getCustomerOrderStatusLabel,
   isStorePickup,
 } from '@/lib/orderFulfillment';
+import { canCustomerRequestCancel, hasCancelRequestPending } from '@/lib/orderCancel';
 
 interface OrderDetailsModalProps {
   order: Order;
   user: Customer | null;
   onClose: () => void;
+  onRequestCancel?: (order: Order) => void;
+  isCanceling?: boolean;
 }
 
 export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   order,
   user,
-  onClose
+  onClose,
+  onRequestCancel,
+  isCanceling = false,
 }) => {
+  const canCancel = canCustomerRequestCancel(order);
+  const pendingCancel = hasCancelRequestPending(order);
+
   return (
     <div className="fixed inset-0 z-100 flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm">
       <div className="bg-(--bg-card) text-(--text-main) border border-(--border-main) w-full max-w-2xl max-h-[90vh] min-h-0 rounded-[2.5rem] shadow-2xl flex flex-col overflow-hidden">
@@ -111,6 +119,30 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
               <h4 className="text-[10px] font-black uppercase tracking-widest text-primary mb-4">Resumen</h4>
               <OrderTotalsSummary order={order} variant="card" />
             </div>
+
+            {canCancel && onRequestCancel && (
+              <div className="bg-red-500/5 border border-red-500/20 p-6 rounded-2xl space-y-4">
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-red-500">
+                  Cancelar antes del envío
+                </h4>
+                <p className="text-xs text-(--text-main)/60 font-medium leading-relaxed">
+                  Si te has equivocado de talla o quieres cancelar, solicita la devolución mientras el pedido no se haya enviado.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onRequestCancel(order)}
+                  disabled={isCanceling || pendingCancel}
+                  className="w-full flex items-center justify-center gap-2 py-4 bg-red-500 text-white text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-red-600 transition-all disabled:opacity-40"
+                >
+                  <Undo2 className="w-4 h-4" />
+                  {pendingCancel
+                    ? 'Cancelación ya solicitada'
+                    : isCanceling
+                      ? 'Enviando…'
+                      : 'Solicitar cancelación y devolución'}
+                </button>
+              </div>
+            )}
           </div>
         </ScrollArea>
 

@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Search, Filter, Loader2, ShoppingBag } from 'lucide-react';
 import { generateInvoicePDF } from "@/utils/pdfGenerator";
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuthStore } from "@/store/useAuthStore";
 import { useCartStore } from "@/store/useCartStore";
 import type { Order } from '@/types';
 import { api } from "@/lib/api";
 import { isOrderPaid } from '@/lib/orderPayment';
+import { canCustomerRequestCancel } from '@/lib/orderCancel';
 
 // Sub-components
 import { OrderListTable } from './components/OrderListTable';
@@ -16,9 +17,11 @@ import { OrderDetailsModal } from './components/OrderDetailsModal';
 export const OrderHistory: React.FC = () => {
   const { user } = useAuthStore();
   const { clearCart, openModal, closeModal } = useCartStore();
+  const queryClient = useQueryClient();
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [showDetails, setShowDetails] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+  const [cancelingId, setCancelingId] = useState<string | null>(null);
   const itemsPerPage = 10;
 
   useEffect(() => {
@@ -100,6 +103,49 @@ export const OrderHistory: React.FC = () => {
     setShowDetails(true);
   };
 
+  const handleRequestCancel = (order: Order) => {
+    if (!canCustomerRequestCancel(order) || cancelingId) return;
+    const shortId = order.order_id.split('-')[0].toUpperCase();
+    openModal({
+      title: '¿Cancelar pedido?',
+      message: `Vas a solicitar la cancelación del pedido #${shortId} antes del envío. La tienda lo revisará y te devolverá el dinero si aún no se ha enviado.`,
+      type: 'confirm',
+      actionLabel: 'Sí, solicitar cancelación',
+      onConfirm: () => {
+        void (async () => {
+          setCancelingId(order.order_id);
+          try {
+            const result = await api.orders.requestCancel(order.order_id);
+            await queryClient.invalidateQueries({ queryKey: ['orders'] });
+            setSelectedOrder((current) =>
+              current?.order_id === order.order_id
+                ? { ...current, cancel_requested_at: current.cancel_requested_at || new Date().toISOString() }
+                : current,
+            );
+            openModal({
+              title: result.already ? 'Solicitud ya enviada' : 'Solicitud enviada',
+              message: result.already
+                ? 'Ya habías pedido la cancelación. La tienda lo está gestionando.'
+                : 'Hemos avisado a la tienda. Te devolverán el dinero cuando aprueben la cancelación.',
+              type: 'success',
+            });
+          } catch (err: unknown) {
+            openModal({
+              title: 'No se pudo solicitar',
+              message:
+                err instanceof Error
+                  ? err.message
+                  : 'Inténtalo de nuevo o escribe a la tienda.',
+              type: 'warning',
+            });
+          } finally {
+            setCancelingId(null);
+          }
+        })();
+      },
+    });
+  };
+
   return (
     <div className="space-y-10">
       <header className="flex flex-col md:flex-row md:items-end justify-between gap-6">
@@ -155,15 +201,19 @@ export const OrderHistory: React.FC = () => {
           </div>
         ) : (
           <>
-            <OrderListTable 
-              orders={orders} 
-              onViewDetails={onViewDetails} 
-              onDownloadPDF={handleDownloadPDF} 
+            <OrderListTable
+              orders={orders}
+              onViewDetails={onViewDetails}
+              onDownloadPDF={handleDownloadPDF}
+              onRequestCancel={handleRequestCancel}
+              cancelingId={cancelingId}
             />
-            <OrderListMobile 
-              orders={orders} 
-              onViewDetails={onViewDetails} 
-              onDownloadPDF={handleDownloadPDF} 
+            <OrderListMobile
+              orders={orders}
+              onViewDetails={onViewDetails}
+              onDownloadPDF={handleDownloadPDF}
+              onRequestCancel={handleRequestCancel}
+              cancelingId={cancelingId}
             />
 
             {(currentPage > 1 || hasMore) && (
@@ -188,10 +238,12 @@ export const OrderHistory: React.FC = () => {
       </div>
 
       {showDetails && selectedOrder && (
-        <OrderDetailsModal 
-          order={selectedOrder} 
-          user={user} 
-          onClose={() => setShowDetails(false)} 
+        <OrderDetailsModal
+          order={selectedOrder}
+          user={user}
+          onClose={() => setShowDetails(false)}
+          onRequestCancel={handleRequestCancel}
+          isCanceling={cancelingId === selectedOrder.order_id}
         />
       )}
     </div>

@@ -163,6 +163,36 @@ export const orders = {
     return data.length;
   },
 
+  /** Cliente autenticado: solicita cancelación antes del envío (avisa al admin). */
+  requestCancel: async (order_id: string): Promise<{ already?: boolean }> => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    let accessToken = sessionData.session?.access_token || '';
+    if (!accessToken) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      accessToken = refreshed.session?.access_token || '';
+    }
+    if (!accessToken) {
+      throw new Error('Sesión no disponible. Inicia sesión para cancelar el pedido.');
+    }
+
+    const response = await fetch('/api/notify-admin-order', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({ action: 'request-cancel', orderId: order_id }),
+    });
+
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        (body as { message?: string }).message || 'No se pudo solicitar la cancelación',
+      );
+    }
+    return { already: Boolean((body as { already?: boolean }).already) };
+  },
+
   /** Devolución total vía Redsys REST (requiere sesión admin). */
   refund: async (order_id: string, amount?: number): Promise<Order> => {
     const { data: sessionData } = await supabase.auth.getSession();

@@ -10,7 +10,7 @@ import {
 } from '../orderEmailHtml.js';
 
 const LOGO_URL = 'https://www.modasmelomerezco.es/logo.png';
-const PAYMENT_REMINDER_TOKEN_TTL_SEC = 7 * 24 * 60 * 60; // 7 días
+const ADMIN_ACTION_TOKEN_TTL_SEC = 7 * 24 * 60 * 60; // 7 días
 
 function getAdminActionSecret(): string {
   return (
@@ -21,23 +21,34 @@ function getAdminActionSecret(): string {
   );
 }
 
-/** Token firmado para el botón del correo admin → enviar recordatorio al cliente. */
-export function createPaymentReminderToken(orderId: string): string {
+type SignedAction =
+  | 'send-payment-reminder'
+  | 'request-cancel'
+  | 'approve-cancel-refund';
+
+function createSignedActionToken(orderId: string, action: SignedAction): string {
   const secret = getAdminActionSecret();
-  const exp = Math.floor(Date.now() / 1000) + PAYMENT_REMINDER_TOKEN_TTL_SEC;
-  const payload = `${orderId}.${exp}`;
-  const sig = crypto.createHmac('sha256', secret || 'melomerezco-admin').update(payload).digest('base64url');
+  const exp = Math.floor(Date.now() / 1000) + ADMIN_ACTION_TOKEN_TTL_SEC;
+  const payload = `${action}.${orderId}.${exp}`;
+  const sig = crypto
+    .createHmac('sha256', secret || 'melomerezco-admin')
+    .update(payload)
+    .digest('base64url');
   return `${exp}.${sig}`;
 }
 
-export function verifyPaymentReminderToken(orderId: string, token: string): boolean {
+function verifySignedActionToken(
+  orderId: string,
+  action: SignedAction,
+  token: string,
+): boolean {
   const secret = getAdminActionSecret();
   const [expRaw, sig] = String(token || '').split('.');
   const exp = Number.parseInt(expRaw || '', 10);
   if (!sig || !Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
     return false;
   }
-  const payload = `${orderId}.${exp}`;
+  const payload = `${action}.${orderId}.${exp}`;
   const expected = crypto
     .createHmac('sha256', secret || 'melomerezco-admin')
     .update(payload)
@@ -48,10 +59,47 @@ export function verifyPaymentReminderToken(orderId: string, token: string): bool
   return crypto.timingSafeEqual(a, b);
 }
 
+/** @deprecated Prefer verifySignedActionToken('send-payment-reminder') */
+export function createPaymentReminderToken(orderId: string): string {
+  return createSignedActionToken(orderId, 'send-payment-reminder');
+}
+
+export function verifyPaymentReminderToken(orderId: string, token: string): boolean {
+  return verifySignedActionToken(orderId, 'send-payment-reminder', token);
+}
+
+export function verifyRequestCancelToken(orderId: string, token: string): boolean {
+  return verifySignedActionToken(orderId, 'request-cancel', token);
+}
+
+export function verifyApproveCancelRefundToken(orderId: string, token: string): boolean {
+  return verifySignedActionToken(orderId, 'approve-cancel-refund', token);
+}
+
 export function buildSendPaymentReminderUrl(adminBaseUrl: string, orderId: string): string {
-  const token = createPaymentReminderToken(orderId);
+  const token = createSignedActionToken(orderId, 'send-payment-reminder');
   const params = new URLSearchParams({
     action: 'send-payment-reminder',
+    orderId,
+    token,
+  });
+  return `${adminBaseUrl.replace(/\/$/, '')}/api/notify-admin-order?${params.toString()}`;
+}
+
+export function buildRequestCancelUrl(adminBaseUrl: string, orderId: string): string {
+  const token = createSignedActionToken(orderId, 'request-cancel');
+  const params = new URLSearchParams({
+    action: 'request-cancel',
+    orderId,
+    token,
+  });
+  return `${adminBaseUrl.replace(/\/$/, '')}/api/notify-admin-order?${params.toString()}`;
+}
+
+export function buildApproveCancelRefundUrl(adminBaseUrl: string, orderId: string): string {
+  const token = createSignedActionToken(orderId, 'approve-cancel-refund');
+  const params = new URLSearchParams({
+    action: 'approve-cancel-refund',
     orderId,
     token,
   });
@@ -336,6 +384,8 @@ export async function sendCustomerOrderConfirmationEmail(
   const itemsHtml = orderItems.length > 0 ? buildOrderItemsEmailRows(orderItems) : '';
   const tableHead = buildOrderItemsEmailTableHead(orderItems);
   const totalsHtml = buildOrderTotalsEmailHtml({ ...order, items: orderItems });
+  const siteUrl = getSiteUrl();
+  const requestCancelUrl = buildRequestCancelUrl(siteUrl, order.order_id);
 
   const html = `
     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; padding: 40px; border-radius: 10px;">
@@ -359,6 +409,17 @@ export async function sendCustomerOrderConfirmationEmail(
         <h4 style="margin-top: 0; text-transform: uppercase; font-size: 11px; color: #888;">Dirección de Envío</h4>
         <p style="margin: 5px 0;">${order.shipping_street || ''}</p>
         <p style="margin: 5px 0;">${order.shipping_zip || ''} ${order.shipping_city || ''}, ${order.shipping_province || ''}</p>
+      </div>
+      <div style="background: #fff7f9; border: 1px solid #fecdd3; padding: 20px; border-radius: 8px; margin: 24px 0; text-align: center;">
+        <p style="margin: 0 0 14px 0; font-size: 13px; color: #555; line-height: 1.5;">
+          ¿Te has equivocado de talla o quieres cancelar <strong>antes del envío</strong>?
+        </p>
+        <a href="${requestCancelUrl}" style="background: #111; color: #fff; padding: 14px 24px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 11px;">
+          Solicitar cancelación y devolución
+        </a>
+        <p style="margin: 12px 0 0 0; font-size: 11px; color: #888;">
+          Solo disponible mientras el pedido no se haya enviado.
+        </p>
       </div>
       <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;" />
       <p style="font-size: 11px; color: #999; text-align: center;">Si tienes alguna pregunta, simplemente responde a este email. Gracias por confiar en nosotros.</p>
@@ -650,6 +711,87 @@ export async function sendAdminUnpaidOrdersEmail(orders: Order[]): Promise<boole
     return true;
   } catch (err) {
     console.error('[admin-unpaid-email] Error enviando aviso de pago pendiente:', err);
+    return false;
+  }
+}
+
+/** Aviso al admin: el cliente pide cancelar antes del envío. */
+export async function sendAdminCancelRequestEmail(order: Order): Promise<boolean> {
+  const transporter = createGmailTransporter();
+  if (!transporter) {
+    console.warn('[admin-cancel-request] Gmail no configurado.');
+    return false;
+  }
+
+  const to = getAdminOrderNotifyEmail();
+  const adminBaseUrl = getSiteUrl();
+  const orderId = shortOrderId(order.order_id);
+  const contact = getOrderContact(order);
+  const adminOrderUrl = buildAdminOrderUrl(adminBaseUrl, order.order_id);
+  const approveUrl = buildApproveCancelRefundUrl(adminBaseUrl, order.order_id);
+  const total = Number(order.total_amount || 0).toFixed(2);
+  const gmailUser = process.env.GMAIL_USER!;
+  const hasRedsys = Boolean(order.redsys_order?.trim());
+
+  const html = `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #fecdd3; padding: 40px; border-radius: 10px; background: #ffffff;">
+      <div style="text-align: center; margin-bottom: 20px;">
+        <img src="${LOGO_URL}" alt="Modas Me lo Merezco" style="width: 180px; height: auto;">
+      </div>
+      <div style="background: #fff1f2; border: 1px solid #fb7185; color: #9f1239; padding: 12px 16px; border-radius: 8px; text-align: center; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px;">
+        Solicitud de cancelación (antes del envío)
+      </div>
+      <h1 style="color: #000; text-transform: uppercase; font-style: italic; text-align: center; font-size: 22px;">
+        Pedido <span style="color: #e11d48;">#${orderId}</span>
+      </h1>
+      <p style="text-align: center; font-size: 14px; color: #333; line-height: 1.5;">
+        El cliente ha pedido <strong>cancelar y devolver</strong> este pedido antes de enviarlo.
+      </p>
+      <div style="background: #fff1f2; border: 1px solid #fecdd3; padding: 20px; border-radius: 8px; margin: 24px 0; font-size: 14px;">
+        <p style="margin: 4px 0;"><strong>Cliente:</strong> ${contact.name || '—'}</p>
+        <p style="margin: 4px 0;"><strong>Email:</strong> ${contact.email || '—'}</p>
+        <p style="margin: 4px 0;"><strong>Teléfono:</strong> ${contact.phone || '—'}</p>
+        <p style="margin: 4px 0;"><strong>Total:</strong> ${total}€</p>
+      </div>
+      ${
+        hasRedsys
+          ? `
+      <div style="text-align: center; margin: 28px 0;">
+        <a href="${approveUrl}" style="background: #e11d48; color: #fff; padding: 16px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 12px;">
+          Aprobar y devolver dinero (Redsys)
+        </a>
+        <p style="margin: 10px 0 0 0; font-size: 12px; color: #666;">
+          Ejecuta el reembolso total en la pasarela y marca el pedido como cancelado.
+        </p>
+      </div>`
+          : `
+      <p style="text-align: center; font-size: 13px; color: #9f1239; font-weight: bold;">
+        Este pedido no tiene referencia Redsys guardada. Haz la devolución en Canales y cancélalo en el admin.
+      </p>`
+      }
+      <div style="text-align: center; margin-top: 16px;">
+        <a href="${adminOrderUrl}" style="color: #e11d48; font-size: 12px;">Ver pedido en admin</a>
+      </div>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from: `"Modas Me lo Merezco" <${gmailUser}>`,
+      to,
+      subject: `🛑 Cancelación pedida #${orderId} — devolver ${total}€`,
+      html,
+      text: [
+        `El cliente pide cancelar el pedido #${orderId} antes del envío.`,
+        `Cliente: ${contact.name || '—'} | ${contact.email || '—'}`,
+        `Total: ${total}€`,
+        hasRedsys ? `Aprobar y devolver: ${approveUrl}` : 'Sin referencia Redsys: usa Canales.',
+        `Admin: ${adminOrderUrl}`,
+      ].join('\n'),
+    });
+    return true;
+  } catch (err) {
+    console.error('[admin-cancel-request] Error:', err);
     return false;
   }
 }

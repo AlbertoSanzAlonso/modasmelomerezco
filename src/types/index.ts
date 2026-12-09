@@ -191,6 +191,8 @@ export interface Order {
   /** Nº de pedido Redsys (Ds_Order) del cobro; necesario para devoluciones. */
   redsys_order?: string | null;
   redsys_auth_code?: string | null;
+  /** Cliente solicitó cancelar/devolver antes del envío. */
+  cancel_requested_at?: string | null;
   items: OrderItem[];
   customer?: {
     name: string;

@@ -2,11 +2,15 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Order, OrderItem } from '../src/types/index.js';
 import {
+  sendAdminCancelRequestEmail,
   sendAdminNewOrderEmail,
   sendAdminUnpaidOrdersEmail,
   sendCustomerPaymentReminderEmail,
+  verifyApproveCancelRefundToken,
   verifyPaymentReminderToken,
+  verifyRequestCancelToken,
 } from '../src/lib/emails/adminNewOrderNotification.js';
+import { canCustomerRequestCancel } from '../src/lib/orderCancel.js';
 import { isOrderPaid } from '../src/lib/orderPayment.js';
 import { getOrderContact } from '../src/lib/orderContact.js';
 import { handleAdminAnalytics, requireAdmin } from './_adminAnalytics.js';
@@ -297,9 +301,212 @@ async function handleSendPaymentReminder(
   );
 }
 
+async function markCancelRequestedAndNotifyAdmin(
+  supabase: SupabaseClient,
+  order: Order,
+): Promise<{ ok: true; already?: boolean } | { ok: false; error: string }> {
+  if (!canCustomerRequestCancel(order)) {
+    return {
+      ok: false,
+      error: 'Este pedido ya no se puede cancelar desde la web (enviado, cancelado o no pagado).',
+    };
+  }
+
+  if (order.cancel_requested_at) {
+    return { ok: true, already: true };
+  }
+
+  const now = new Date().toISOString();
+  const { data: updated, error } = await supabase
+    .from('orders')
+    .update({ cancel_requested_at: now })
+    .eq('order_id', order.order_id)
+    .is('cancel_requested_at', null)
+    .select('*, customer:customers(name, surname, email, phone)')
+    .maybeSingle();
+
+  if (error) {
+    console.error('[notify-admin-order] cancel request update', error);
+    return { ok: false, error: 'No se pudo registrar la solicitud' };
+  }
+
+  const toNotify = (updated as Order | null) || { ...order, cancel_requested_at: now };
+  const sent = await sendAdminCancelRequestEmail(toNotify);
+  if (!sent) {
+    return { ok: false, error: 'Solicitud guardada, pero no se pudo avisar al admin por email' };
+  }
+  return { ok: true };
+}
+
+async function executeOrderRefund(
+  supabase: SupabaseClient,
+  order: Order,
+): Promise<{ ok: true; order: Order } | { ok: false; status: number; message: string }> {
+  const paymentStatus = String(order.payment_status || '').toLowerCase();
+  if (paymentStatus === 'refunded') {
+    return { ok: false, status: 400, message: 'Este pedido ya está reembolsado' };
+  }
+  if (!isOrderPaid(order)) {
+    return { ok: false, status: 400, message: 'Solo se pueden devolver pedidos pagados' };
+  }
+
+  const redsysOrder = String(order.redsys_order || '').trim();
+  if (!redsysOrder) {
+    return {
+      ok: false,
+      status: 400,
+      message:
+        'Este pedido no tiene referencia Redsys. Haz la devolución en Canales y cancélalo en el admin.',
+    };
+  }
+
+  const refund = await refundViaRedsys({
+    redsysOrder,
+    amountEuros: Number(order.total_amount || 0),
+  });
+  if (!refund.ok) {
+    return { ok: false, status: 502, message: refund.error };
+  }
+
+  const { data: updated, error: updateError } = await supabase
+    .from('orders')
+    .update({
+      payment_status: 'refunded',
+      order_status: 'Cancelled',
+      cancel_requested_at: order.cancel_requested_at || new Date().toISOString(),
+    })
+    .eq('order_id', order.order_id)
+    .select('*, customer:customers(name, surname, email, phone)')
+    .maybeSingle();
+
+  if (updateError || !updated) {
+    return {
+      ok: false,
+      status: 500,
+      message:
+        'La devolución en Redsys parece OK, pero no se pudo actualizar el pedido. Revísalo en Canales.',
+    };
+  }
+
+  return { ok: true, order: updated as Order };
+}
+
+async function handleRequestCancel(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  const orderId = firstQuery(req.query.orderId as string | string[] | undefined);
+  const token = firstQuery(req.query.token as string | string[] | undefined);
+
+  if (!orderId || !token || !verifyRequestCancelToken(orderId, token)) {
+    res.status(403).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(
+      htmlPage(
+        'Enlace no válido',
+        'Este enlace ha caducado o no es correcto. Si necesitas cancelar, escribe a la tienda o entra en tu cuenta.',
+        false,
+      ),
+    );
+    return;
+  }
+
+  const supabase = getSupabase();
+  if (!supabase) {
+    res.status(500).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(htmlPage('Error', 'Base de datos no configurada.', false));
+    return;
+  }
+
+  const { data: order, error } = await supabase
+    .from('orders')
+    .select('*, customer:customers(name, surname, email, phone)')
+    .eq('order_id', orderId)
+    .maybeSingle();
+
+  if (error || !order) {
+    res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(htmlPage('Pedido no encontrado', 'No encontramos ese pedido.', false));
+    return;
+  }
+
+  const result = await markCancelRequestedAndNotifyAdmin(supabase, order as Order);
+  res.status(result.ok ? 200 : 400).setHeader('Content-Type', 'text/html; charset=utf-8');
+  if (!result.ok) {
+    res.send(htmlPage('No se pudo solicitar', result.error, false));
+    return;
+  }
+
+  res.send(
+    htmlPage(
+      result.already ? 'Solicitud ya enviada' : 'Solicitud enviada',
+      result.already
+        ? 'Ya habías pedido la cancelación. La tienda lo está gestionando y te devolverá el dinero cuando lo aprueben.'
+        : 'Hemos avisado a la tienda. Revisarán tu pedido y, si aún no se ha enviado, te devolverán el dinero.',
+      true,
+    ),
+  );
+}
+
+async function handleApproveCancelRefund(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  const orderId = firstQuery(req.query.orderId as string | string[] | undefined);
+  const token = firstQuery(req.query.token as string | string[] | undefined);
+
+  if (!orderId || !token || !verifyApproveCancelRefundToken(orderId, token)) {
+    res.status(403).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(
+      htmlPage(
+        'Enlace no válido',
+        'Este enlace ha caducado o no es correcto. Abre el pedido en el admin y usa «Devolver dinero».',
+        false,
+      ),
+    );
+    return;
+  }
+
+  const supabase = getSupabase();
+  if (!supabase) {
+    res.status(500).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(htmlPage('Error', 'Base de datos no configurada.', false));
+    return;
+  }
+
+  const { data: order, error } = await supabase
+    .from('orders')
+    .select('*, customer:customers(name, surname, email, phone)')
+    .eq('order_id', orderId)
+    .maybeSingle();
+
+  if (error || !order) {
+    res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(htmlPage('Pedido no encontrado', 'No encontramos ese pedido.', false));
+    return;
+  }
+
+  const result = await executeOrderRefund(supabase, order as Order);
+  res
+    .status(result.ok ? 200 : result.status)
+    .setHeader('Content-Type', 'text/html; charset=utf-8');
+  if (!result.ok) {
+    res.send(htmlPage('No se pudo devolver', result.message, false));
+    return;
+  }
+
+  const shortId = orderId.split('-')[0].toUpperCase();
+  res.send(
+    htmlPage(
+      'Devolución hecha',
+      `Se ha reembolsado el pedido <strong>#${shortId}</strong> y queda cancelado.`,
+      true,
+    ),
+  );
+}
+
 /**
- * POST: aviso de nuevo pedido al admin, o check-unpaid tras checkout.
- * GET: botón email (send-payment-reminder), digest unpaid (cron), o analíticas.
+ * POST: aviso de nuevo pedido al admin, check-unpaid, refund, request-cancel.
+ * GET: botones email (reminder/cancel/approve), digest unpaid (cron), o analíticas.
  * Un solo endpoint para no superar el límite Hobby (máx. 12 functions).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -326,6 +533,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
           htmlPage(
             'Error',
             error instanceof Error ? error.message : 'Error al enviar el aviso',
+            false,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (action === 'request-cancel') {
+      try {
+        await handleRequestCancel(req, res);
+      } catch (error) {
+        console.error('[notify-admin-order] request-cancel', error);
+        res.status(500).setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(
+          htmlPage(
+            'Error',
+            error instanceof Error ? error.message : 'Error al solicitar cancelación',
+            false,
+          ),
+        );
+      }
+      return;
+    }
+
+    if (action === 'approve-cancel-refund') {
+      try {
+        await handleApproveCancelRefund(req, res);
+      } catch (error) {
+        console.error('[notify-admin-order] approve-cancel-refund', error);
+        res.status(500).setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(
+          htmlPage(
+            'Error',
+            error instanceof Error ? error.message : 'Error al aprobar la devolución',
             false,
           ),
         );
@@ -373,6 +614,51 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       return res.status(200).json({ success: true, ...result });
     }
 
+    if (action === 'request-cancel') {
+      if (!orderId) {
+        return res.status(400).json({ message: 'Falta orderId' });
+      }
+
+      const authHeader = req.headers.authorization;
+      if (!authHeader?.startsWith('Bearer ')) {
+        return res.status(401).json({ message: 'No autorizado' });
+      }
+      const token = authHeader.slice(7).trim();
+      const { data: userData, error: userError } = await supabase.auth.getUser(token);
+      if (userError || !userData.user) {
+        return res.status(401).json({ message: 'Sesión inválida' });
+      }
+
+      const { data: order, error: orderError } = await supabase
+        .from('orders')
+        .select('*, customer:customers(name, surname, email, phone)')
+        .eq('order_id', orderId)
+        .maybeSingle();
+
+      if (orderError || !order) {
+        return res.status(404).json({ message: 'Pedido no encontrado' });
+      }
+
+      const typed = order as Order;
+      const userEmail = (userData.user.email || '').toLowerCase().trim();
+      const orderEmail = (typed.customer_email || typed.customer?.email || '')
+        .toLowerCase()
+        .trim();
+      const ownsByEmail = Boolean(userEmail && orderEmail && userEmail === orderEmail);
+      const ownsById = Boolean(
+        typed.customer_id && userData.user.id && typed.customer_id === userData.user.id,
+      );
+      if (!ownsByEmail && !ownsById) {
+        return res.status(403).json({ message: 'No puedes cancelar este pedido' });
+      }
+
+      const result = await markCancelRequestedAndNotifyAdmin(supabase, typed);
+      if (!result.ok) {
+        return res.status(400).json({ message: result.error });
+      }
+      return res.status(200).json({ success: true, already: Boolean(result.already) });
+    }
+
     if (action === 'refund') {
       const auth = await requireAdmin(req);
       if (!auth.ok) {
@@ -384,7 +670,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       const { data: order, error: orderError } = await supabase
         .from('orders')
-        .select('*')
+        .select('*, customer:customers(name, surname, email, phone)')
         .eq('order_id', orderId)
         .maybeSingle();
 
@@ -392,65 +678,14 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(404).json({ message: 'Pedido no encontrado' });
       }
 
-      const typed = order as Order;
-      const paymentStatus = String(typed.payment_status || '').toLowerCase();
-      if (paymentStatus === 'refunded') {
-        return res.status(400).json({ message: 'Este pedido ya está reembolsado' });
-      }
-      if (!isOrderPaid(typed)) {
-        return res.status(400).json({ message: 'Solo se pueden devolver pedidos pagados' });
-      }
-
-      const redsysOrder = String(typed.redsys_order || '').trim();
-      if (!redsysOrder) {
-        return res.status(400).json({
-          message:
-            'Este pedido no tiene referencia Redsys guardada (cobros anteriores a esta función). Haz la devolución en Canales.',
-        });
-      }
-
-      const amount =
-        typeof req.body?.amount === 'number'
-          ? req.body.amount
-          : Number(typed.total_amount || 0);
-
-      const refund = await refundViaRedsys({
-        redsysOrder,
-        amountEuros: amount,
-      });
-
-      if (!refund.ok) {
-        console.error('[notify-admin-order] refund failed', refund);
-        return res.status(502).json({
-          success: false,
-          message: refund.error,
-          responseCode: refund.responseCode,
-        });
-      }
-
-      const { data: updated, error: updateError } = await supabase
-        .from('orders')
-        .update({
-          payment_status: 'refunded',
-          order_status: 'Cancelled',
-        })
-        .eq('order_id', orderId)
-        .select('*, customer:customers(name, surname, email, phone)')
-        .maybeSingle();
-
-      if (updateError) {
-        console.error('[notify-admin-order] refund DB update', updateError);
-        return res.status(500).json({
-          success: false,
-          message:
-            'La devolución en Redsys parece OK, pero no se pudo actualizar el pedido. Revísalo en Canales y en el admin.',
-        });
+      const result = await executeOrderRefund(supabase, order as Order);
+      if (!result.ok) {
+        return res.status(result.status).json({ success: false, message: result.message });
       }
 
       return res.status(200).json({
         success: true,
-        order: updated,
-        responseCode: refund.responseCode,
+        order: result.order,
       });
     }
 

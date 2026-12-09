@@ -312,7 +312,16 @@ export const useCheckoutForm = () => {
     try {
       const createdOrder = await api.orders.create(orderData);
       queryClient.invalidateQueries({ queryKey: ['orders', user?.email] });
-      
+
+      // Aviso al admin si este email ya tiene otros intentos sin pagar (fire-and-forget).
+      void fetch('/api/notify-admin-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'check-unpaid', orderId: createdOrder.order_id }),
+      }).catch((err) => {
+        console.warn('[checkout] check-unpaid falló (no bloquea el pago):', err);
+      });
+
       const callbackOrigin = getRedsysCallbackOrigin();
       const redsysParams = await fetchRedsysParameters(
         createdOrder.order_id,

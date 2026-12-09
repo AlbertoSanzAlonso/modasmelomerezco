@@ -1,12 +1,190 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Order, OrderItem } from '../src/types/index.js';
-import { sendAdminNewOrderEmail } from '../src/lib/emails/adminNewOrderNotification.js';
+import {
+  sendAdminNewOrderEmail,
+  sendAdminUnpaidOrdersEmail,
+} from '../src/lib/emails/adminNewOrderNotification.js';
 import { handleAdminAnalytics } from './_adminAnalytics.js';
 
+const UNPAID_RETRY_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 horas
+const UNPAID_DIGEST_AGE_MS = 30 * 60 * 1000; // 30 minutos
+
+function getSupabase(): SupabaseClient | null {
+  const supabaseUrl = process.env.VITE_SUPABASE_URL;
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!supabaseUrl || !serviceKey) return null;
+  return createClient(supabaseUrl, serviceKey);
+}
+
+function isVercelCron(req: VercelRequest): boolean {
+  if (req.headers['x-vercel-cron'] === '1') return true;
+  const cronSecret = process.env.CRON_SECRET?.trim();
+  if (!cronSecret) return false;
+  const auth = String(req.headers.authorization || '');
+  return auth === `Bearer ${cronSecret}`;
+}
+
+function orderTimeMs(order: Order): number {
+  const raw =
+    (order as Order & { order_date?: string }).order_date || order.created_at || '';
+  const ms = Date.parse(raw);
+  return Number.isFinite(ms) ? ms : 0;
+}
+
+async function notifyUnpaidGroup(
+  supabase: SupabaseClient,
+  orders: Order[],
+): Promise<boolean> {
+  if (!orders.length) return false;
+
+  // Solo avisamos pedidos que aún no tenían flag (protección de carrera).
+  const ids = orders.map((o) => o.order_id);
+  const { data: claimable, error } = await supabase
+    .from('orders')
+    .update({ admin_unpaid_notified_at: new Date().toISOString() })
+    .in('order_id', ids)
+    .eq('order_status', 'Pending')
+    .eq('payment_status', 'pending')
+    .is('admin_unpaid_notified_at', null)
+    .select('order_id');
+
+  if (error) {
+    console.error('[notify-admin-order] Error reclamando pedidos unpaid:', error);
+    return false;
+  }
+
+  const claimedIds = new Set((claimable || []).map((row) => row.order_id as string));
+  const toNotify = orders.filter((o) => claimedIds.has(o.order_id));
+  if (!toNotify.length) return false;
+
+  const sent = await sendAdminUnpaidOrdersEmail(toNotify);
+  if (!sent) {
+    // Revertir flag para reintentar en el próximo ciclo.
+    await supabase
+      .from('orders')
+      .update({ admin_unpaid_notified_at: null })
+      .in('order_id', toNotify.map((o) => o.order_id));
+    return false;
+  }
+
+  console.log(
+    '[notify-admin-order] Aviso unpaid enviado:',
+    toNotify.map((o) => o.order_id).join(', '),
+  );
+  return true;
+}
+
 /**
- * POST: aviso de nuevo pedido al admin.
- * GET: analíticas Vercel (vía rewrite /api/admin-analytics).
+ * Tras crear un pedido: si el mismo email ya tiene ≥2 pendientes en 2h
+ * sin avisar, manda un correo agrupado.
+ */
+async function handleCheckUnpaid(
+  supabase: SupabaseClient,
+  orderId: string,
+): Promise<{ notified: boolean; count: number }> {
+  const { data: order, error } = await supabase
+    .from('orders')
+    .select('*, customer:customers(name, surname, email, phone)')
+    .eq('order_id', orderId)
+    .maybeSingle();
+
+  if (error || !order) {
+    return { notified: false, count: 0 };
+  }
+
+  const typed = order as Order;
+  if (typed.order_status !== 'Pending' || typed.payment_status !== 'pending') {
+    return { notified: false, count: 0 };
+  }
+  if (typed.admin_unpaid_notified_at) {
+    return { notified: false, count: 0 };
+  }
+
+  const email = (typed.customer_email || typed.customer?.email || '')
+    .toLowerCase()
+    .trim();
+  if (!email) {
+    return { notified: false, count: 0 };
+  }
+
+  const sinceIso = new Date(Date.now() - UNPAID_RETRY_WINDOW_MS).toISOString();
+  const { data: siblings, error: siblingsError } = await supabase
+    .from('orders')
+    .select('*, customer:customers(name, surname, email, phone)')
+    .eq('order_status', 'Pending')
+    .eq('payment_status', 'pending')
+    .ilike('customer_email', email)
+    .is('admin_unpaid_notified_at', null)
+    .gte('order_date', sinceIso)
+    .order('order_date', { ascending: false });
+
+  if (siblingsError) {
+    console.error('[notify-admin-order] Error buscando reintentos unpaid:', siblingsError);
+    return { notified: false, count: 0 };
+  }
+
+  const group = (siblings || []) as Order[];
+  if (group.length < 2) {
+    return { notified: false, count: group.length };
+  }
+
+  const notified = await notifyUnpaidGroup(supabase, group);
+  return { notified, count: group.length };
+}
+
+/**
+ * Digest diario: pedidos Pending/pending con >30 min y sin aviso.
+ * Agrupa por customer_email y envía un correo por cliente.
+ */
+async function handleUnpaidDigest(
+  supabase: SupabaseClient,
+): Promise<{ groups: number; notified: number }> {
+  const cutoffIso = new Date(Date.now() - UNPAID_DIGEST_AGE_MS).toISOString();
+  const { data: rows, error } = await supabase
+    .from('orders')
+    .select('*, customer:customers(name, surname, email, phone)')
+    .eq('order_status', 'Pending')
+    .eq('payment_status', 'pending')
+    .is('admin_unpaid_notified_at', null)
+    .lt('order_date', cutoffIso)
+    .order('order_date', { ascending: false })
+    .limit(100);
+
+  if (error) {
+    console.error('[notify-admin-order] Error en digest unpaid:', error);
+    throw error;
+  }
+
+  const orders = (rows || []) as Order[];
+  if (!orders.length) {
+    return { groups: 0, notified: 0 };
+  }
+
+  const byEmail = new Map<string, Order[]>();
+  for (const order of orders) {
+    const email = (order.customer_email || order.customer?.email || 'unknown')
+      .toLowerCase()
+      .trim();
+    const list = byEmail.get(email) || [];
+    list.push(order);
+    byEmail.set(email, list);
+  }
+
+  let notified = 0;
+  for (const group of byEmail.values()) {
+    const sorted = [...group].sort((a, b) => orderTimeMs(b) - orderTimeMs(a));
+    if (await notifyUnpaidGroup(supabase, sorted)) {
+      notified += 1;
+    }
+  }
+
+  return { groups: byEmail.size, notified };
+}
+
+/**
+ * POST: aviso de nuevo pedido al admin, o check-unpaid tras checkout.
+ * GET: analíticas Vercel, o digest unpaid si es cron de Vercel.
  * Un solo endpoint para no superar el límite Hobby (máx. 12 functions).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -22,6 +200,22 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'GET') {
+    if (isVercelCron(req)) {
+      const supabase = getSupabase();
+      if (!supabase) {
+        return res.status(500).json({ message: 'Base de datos no configurada' });
+      }
+      try {
+        const result = await handleUnpaidDigest(supabase);
+        return res.status(200).json({ success: true, job: 'unpaid-digest', ...result });
+      } catch (error) {
+        console.error('[notify-admin-order] unpaid-digest', error);
+        return res.status(500).json({
+          success: false,
+          error: error instanceof Error ? error.message : 'Error en digest unpaid',
+        });
+      }
+    }
     return handleAdminAnalytics(req, res);
   }
 
@@ -29,21 +223,27 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     return res.status(405).json({ message: 'Method not allowed' });
   }
 
+  const action = String(req.body?.action || '').trim();
   const orderId = String(req.body?.orderId || '').trim();
-  if (!orderId) {
-    return res.status(400).json({ message: 'Falta orderId' });
-  }
 
-  const supabaseUrl = process.env.VITE_SUPABASE_URL;
-  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!supabaseUrl || !serviceKey) {
+  const supabase = getSupabase();
+  if (!supabase) {
     return res.status(500).json({ message: 'Base de datos no configurada' });
   }
 
-  const supabase = createClient(supabaseUrl, serviceKey);
-
   try {
+    if (action === 'check-unpaid') {
+      if (!orderId) {
+        return res.status(400).json({ message: 'Falta orderId' });
+      }
+      const result = await handleCheckUnpaid(supabase, orderId);
+      return res.status(200).json({ success: true, ...result });
+    }
+
+    if (!orderId) {
+      return res.status(400).json({ message: 'Falta orderId' });
+    }
+
     const { data: order, error: orderError } = await supabase
       .from('orders')
       .select('*')

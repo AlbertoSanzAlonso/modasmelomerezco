@@ -376,6 +376,192 @@ export async function sendAdminPaymentFailedEmail(
   }
 }
 
+function shortOrderId(orderId: string): string {
+  return orderId.split('-')[0].toUpperCase();
+}
+
+function orderTimestamp(order: Order): string {
+  const raw = (order as Order & { order_date?: string }).order_date || order.created_at;
+  if (!raw) return '—';
+  try {
+    return new Date(raw).toLocaleString('es-ES', { timeZone: 'Europe/Madrid' });
+  } catch {
+    return raw;
+  }
+}
+
+/** HTML de aviso por uno o varios intentos de pago no completados / abandonados. */
+export function buildAdminUnpaidOrdersEmailHtml(
+  orders: Order[],
+  adminBaseUrl: string,
+): string {
+  const primary = orders[0];
+  const contact = getOrderContact(primary);
+  const primaryId = shortOrderId(primary.order_id);
+  const adminOrderUrl = buildAdminOrderUrl(adminBaseUrl, primary.order_id);
+  const paymentLink = `${adminBaseUrl}/pagar/${primary.order_id}`;
+  const isRetry = orders.length > 1;
+  const reason = isRetry
+    ? `El cliente ha iniciado ${orders.length} intentos de pago sin completarlos.`
+    : 'El cliente salió de la pasarela o no completó el pago.';
+
+  const rowsHtml = orders
+    .map((order) => {
+      const id = shortOrderId(order.order_id);
+      const method = order.payment_method || 'Redsys';
+      const total = Number(order.total_amount || 0).toFixed(2);
+      const when = orderTimestamp(order);
+      const payUrl = `${adminBaseUrl}/pagar/${order.order_id}`;
+      const adminUrl = buildAdminOrderUrl(adminBaseUrl, order.order_id);
+      return `
+        <tr>
+          <td style="padding: 10px 8px; border-bottom: 1px solid #fde68a; font-size: 13px;">
+            <a href="${adminUrl}" style="color: #b45309; font-weight: bold; text-decoration: none;">#${id}</a>
+            <div style="font-size: 11px; color: #888; margin-top: 2px;">${when}</div>
+          </td>
+          <td style="padding: 10px 8px; border-bottom: 1px solid #fde68a; font-size: 13px;">${method}</td>
+          <td style="padding: 10px 8px; border-bottom: 1px solid #fde68a; font-size: 13px; text-align: right; font-weight: bold;">${total}€</td>
+          <td style="padding: 10px 8px; border-bottom: 1px solid #fde68a; font-size: 12px; text-align: right;">
+            <a href="${payUrl}" style="color: #b45309;">Enlace pago</a>
+          </td>
+        </tr>`;
+    })
+    .join('');
+
+  const primaryItems = resolveOrderItems(primary, []);
+  const itemsHtml = primaryItems.length > 0 ? buildOrderItemsEmailRows(primaryItems) : '';
+  const tableHead = buildOrderItemsEmailTableHead(primaryItems);
+  const totalsHtml = buildOrderTotalsEmailHtml({ ...primary, items: primaryItems });
+
+  return `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #fde68a; padding: 40px; border-radius: 10px; background: #ffffff;">
+      <div style="text-align: center; margin-bottom: 20px;">
+        <img src="${LOGO_URL}" alt="Modas Me lo Merezco" style="width: 180px; height: auto;">
+      </div>
+
+      <div style="background: #fffbeb; border: 1px solid #f59e0b; color: #92400e; padding: 12px 16px; border-radius: 8px; text-align: center; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px;">
+        Pago NO completado — No enviar todavía
+      </div>
+
+      <h1 style="color: #000; text-transform: uppercase; font-style: italic; border-bottom: 2px solid #d97706; padding-bottom: 16px; text-align: center; font-size: 22px;">
+        ${isRetry ? 'Varios intentos sin pago' : 'Intento sin pago'}
+        <span style="color: #d97706;">#${primaryId}</span>
+      </h1>
+
+      <p style="text-align: center; font-size: 14px; color: #333; line-height: 1.5;">
+        Un cliente ha intentado comprar pero <strong>el pago no se ha completado</strong>.<br />
+        <strong>Motivo:</strong> ${reason}
+      </p>
+
+      <div style="text-align: center; margin: 28px 0;">
+        <a href="${adminOrderUrl}" style="background: #d97706; color: #fff; padding: 16px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 12px;">
+          Ver pedido en admin y enviar enlace de pago
+        </a>
+      </div>
+
+      <div style="background: #fffbeb; border: 1px solid #fde68a; padding: 20px; border-radius: 8px; margin: 24px 0; font-size: 14px;">
+        <h3 style="margin: 0 0 12px 0; text-transform: uppercase; font-size: 11px; color: #b45309; letter-spacing: 0.1em;">Cliente</h3>
+        <p style="margin: 4px 0;"><strong>Nombre:</strong> ${contact.name || '—'}</p>
+        <p style="margin: 4px 0;"><strong>Email:</strong> ${contact.email || '—'}</p>
+        <p style="margin: 4px 0;"><strong>Teléfono:</strong> ${contact.phone || '—'}</p>
+      </div>
+
+      <div style="margin: 24px 0;">
+        <h3 style="border-bottom: 1px solid #eee; padding-bottom: 8px; text-transform: uppercase; font-size: 11px; color: #888;">
+          ${isRetry ? `Intentos (${orders.length})` : 'Pedido'}
+        </h3>
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>
+            <tr>
+              <th style="text-align: left; padding: 8px; font-size: 10px; text-transform: uppercase; color: #888;">Pedido</th>
+              <th style="text-align: left; padding: 8px; font-size: 10px; text-transform: uppercase; color: #888;">Método</th>
+              <th style="text-align: right; padding: 8px; font-size: 10px; text-transform: uppercase; color: #888;">Total</th>
+              <th style="text-align: right; padding: 8px; font-size: 10px; text-transform: uppercase; color: #888;">Pago</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+      </div>
+
+      ${
+        primaryItems.length > 0
+          ? `
+      <div style="margin: 24px 0;">
+        <h3 style="border-bottom: 1px solid #eee; padding-bottom: 8px; text-transform: uppercase; font-size: 11px; color: #888;">Artículos (último intento)</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>${tableHead}</thead>
+          <tbody>${itemsHtml}</tbody>
+        </table>
+        <div style="margin-top: 16px; text-align: right; font-weight: bold;">${totalsHtml}</div>
+      </div>`
+          : ''
+      }
+
+      <div style="background: #f9f9f9; padding: 14px 18px; border-radius: 8px; margin-top: 20px; font-size: 12px; color: #555;">
+        <p style="margin: 0 0 6px 0; font-weight: bold; text-transform: uppercase; font-size: 10px; color: #888;">Enlace de pago del intento más reciente:</p>
+        <p style="margin: 0; word-break: break-all;"><a href="${paymentLink}" style="color: #b45309;">${paymentLink}</a></p>
+      </div>
+
+      <hr style="border: 0; border-top: 1px solid #eee; margin: 24px 0;" />
+      <p style="font-size: 11px; color: #999; text-align: center;">
+        Abrir en admin: <a href="${adminOrderUrl}">${adminOrderUrl}</a>
+      </p>
+    </div>
+  `;
+}
+
+/**
+ * Aviso al admin por pedidos pendientes de pago (abandono o reintentos).
+ * `orders` debe ir del más reciente al más antiguo.
+ */
+export async function sendAdminUnpaidOrdersEmail(orders: Order[]): Promise<boolean> {
+  if (!orders.length) return false;
+
+  const transporter = createGmailTransporter();
+  if (!transporter) {
+    console.warn('[admin-unpaid-email] Gmail no configurado; no se envía aviso al admin.');
+    return false;
+  }
+
+  const to = getAdminOrderNotifyEmail();
+  const adminBaseUrl = getSiteUrl();
+  const primary = orders[0];
+  const primaryId = shortOrderId(primary.order_id);
+  const contact = getOrderContact(primary);
+  const adminOrderUrl = buildAdminOrderUrl(adminBaseUrl, primary.order_id);
+  const paymentLink = `${adminBaseUrl}/pagar/${primary.order_id}`;
+  const html = buildAdminUnpaidOrdersEmailHtml(orders, adminBaseUrl);
+  const gmailUser = process.env.GMAIL_USER!;
+  const isRetry = orders.length > 1;
+  const subject = isRetry
+    ? `⚠️ ${orders.length} intentos sin pago (#${primaryId}) — revisar en admin`
+    : `⚠️ Pago no completado en pedido #${primaryId} — revisar en admin`;
+
+  try {
+    await transporter.sendMail({
+      from: `"Modas Me lo Merezco" <${gmailUser}>`,
+      to,
+      subject,
+      html,
+      text: [
+        `PAGO NO COMPLETADO — Pedido #${primaryId} (NO ENVIAR TODAVÍA).`,
+        isRetry
+          ? `El cliente ha iniciado ${orders.length} intentos sin completar el pago.`
+          : 'El cliente salió de la pasarela o no completó el pago.',
+        `Cliente: ${contact.name || '—'} | ${contact.email || '—'} | ${contact.phone || '—'}`,
+        `Pedidos: ${orders.map((o) => `#${shortOrderId(o.order_id)}`).join(', ')}`,
+        `Total (último): ${Number(primary.total_amount || 0).toFixed(2)}€`,
+        `Abrir pedido en admin: ${adminOrderUrl}`,
+        `Enlace directo de pago: ${paymentLink}`,
+      ].join('\n'),
+    });
+    return true;
+  } catch (err) {
+    console.error('[admin-unpaid-email] Error enviando aviso de pago pendiente:', err);
+    return false;
+  }
+}
+
 /** Cliente + admin a la vez tras confirmar el pago. */
 export async function sendOrderPaidEmails(
   order: Order,

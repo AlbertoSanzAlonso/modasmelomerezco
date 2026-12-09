@@ -186,6 +186,8 @@ export interface Order {
   guest_name?: string;
   guest_surname?: string;
   guest_phone?: string;
+  /** Set when admin was emailed about unpaid/abandoned payment. */
+  admin_unpaid_notified_at?: string | null;
   items: OrderItem[];
   customer?: {
     name: string;

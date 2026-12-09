@@ -9,7 +9,8 @@ import {
 } from '../src/lib/emails/adminNewOrderNotification.js';
 import { isOrderPaid } from '../src/lib/orderPayment.js';
 import { getOrderContact } from '../src/lib/orderContact.js';
-import { handleAdminAnalytics } from './_adminAnalytics.js';
+import { handleAdminAnalytics, requireAdmin } from './_adminAnalytics.js';
+import { refundViaRedsys } from './_redsysRefund.js';
 
 const UNPAID_RETRY_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 horas
 const UNPAID_DIGEST_AGE_MS = 30 * 60 * 1000; // 30 minutos
@@ -370,6 +371,87 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
       const result = await handleCheckUnpaid(supabase, orderId);
       return res.status(200).json({ success: true, ...result });
+    }
+
+    if (action === 'refund') {
+      const auth = await requireAdmin(req);
+      if (!auth.ok) {
+        return res.status(auth.status).json({ message: auth.message });
+      }
+      if (!orderId) {
+        return res.status(400).json({ message: 'Falta orderId' });
+      }
+
+      const { data: order, error: orderError } = await supabase
+        .from('orders')
+        .select('*')
+        .eq('order_id', orderId)
+        .maybeSingle();
+
+      if (orderError || !order) {
+        return res.status(404).json({ message: 'Pedido no encontrado' });
+      }
+
+      const typed = order as Order;
+      const paymentStatus = String(typed.payment_status || '').toLowerCase();
+      if (paymentStatus === 'refunded') {
+        return res.status(400).json({ message: 'Este pedido ya está reembolsado' });
+      }
+      if (!isOrderPaid(typed)) {
+        return res.status(400).json({ message: 'Solo se pueden devolver pedidos pagados' });
+      }
+
+      const redsysOrder = String(typed.redsys_order || '').trim();
+      if (!redsysOrder) {
+        return res.status(400).json({
+          message:
+            'Este pedido no tiene referencia Redsys guardada (cobros anteriores a esta función). Haz la devolución en Canales.',
+        });
+      }
+
+      const amount =
+        typeof req.body?.amount === 'number'
+          ? req.body.amount
+          : Number(typed.total_amount || 0);
+
+      const refund = await refundViaRedsys({
+        redsysOrder,
+        amountEuros: amount,
+      });
+
+      if (!refund.ok) {
+        console.error('[notify-admin-order] refund failed', refund);
+        return res.status(502).json({
+          success: false,
+          message: refund.error,
+          responseCode: refund.responseCode,
+        });
+      }
+
+      const { data: updated, error: updateError } = await supabase
+        .from('orders')
+        .update({
+          payment_status: 'refunded',
+          order_status: 'Cancelled',
+        })
+        .eq('order_id', orderId)
+        .select('*, customer:customers(name, surname, email, phone)')
+        .maybeSingle();
+
+      if (updateError) {
+        console.error('[notify-admin-order] refund DB update', updateError);
+        return res.status(500).json({
+          success: false,
+          message:
+            'La devolución en Redsys parece OK, pero no se pudo actualizar el pedido. Revísalo en Canales y en el admin.',
+        });
+      }
+
+      return res.status(200).json({
+        success: true,
+        order: updated,
+        responseCode: refund.responseCode,
+      });
     }
 
     if (!orderId) {

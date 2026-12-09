@@ -56,7 +56,7 @@ function rangeBounds(days: RangeDays): { since: string; until: string } {
   return { since: toDateParam(since), until: toDateParam(until) };
 }
 
-async function requireAdmin(
+export async function requireAdmin(
   req: VercelRequest
 ): Promise<{ ok: true } | { ok: false; status: number; message: string }> {
   const auth = req.headers.authorization;

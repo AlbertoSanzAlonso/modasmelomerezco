@@ -161,5 +161,40 @@ export const orders = {
       throw new Error('No se pudieron eliminar los pedidos. Comprueba tus permisos de administrador.');
     }
     return data.length;
-  }
+  },
+
+  /** Devolución total vía Redsys REST (requiere sesión admin). */
+  refund: async (order_id: string, amount?: number): Promise<Order> => {
+    const { data: sessionData } = await supabase.auth.getSession();
+    let accessToken = sessionData.session?.access_token || '';
+    if (!accessToken) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      accessToken = refreshed.session?.access_token || '';
+    }
+    if (!accessToken) {
+      throw new Error('Sesión de admin no disponible');
+    }
+
+    const response = await fetch('/api/notify-admin-order', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        action: 'refund',
+        orderId: order_id,
+        ...(typeof amount === 'number' ? { amount } : {}),
+      }),
+    });
+
+    const body = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(
+        (body as { message?: string }).message || 'No se pudo realizar la devolución',
+      );
+    }
+
+    return (body as { order: Order }).order;
+  },
 };

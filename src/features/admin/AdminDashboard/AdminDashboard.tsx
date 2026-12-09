@@ -1002,6 +1002,11 @@ export const AdminDashboard: React.FC = () => {
           autoloadLabel={autoloadLabel}
           onDelete={confirmDeleteOrder}
           isDeleting={deleteOrdersMutation.isPending}
+          onRefunded={(updated) => {
+            setSelectedOrder(updated);
+            queryClient.invalidateQueries({ queryKey: ['admin-orders'] });
+            queryClient.invalidateQueries({ queryKey: ['orders'] });
+          }}
         />
       )}
     </AdminLayout>

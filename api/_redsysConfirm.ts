@@ -404,10 +404,21 @@ export async function processRedsysPayment(
     return { status: 'order_not_found', orderUuid: '' };
   }
 
+  const authCode =
+    firstString(merchantParams.Ds_AuthorisationCode) ||
+    firstString(merchantParams.DS_AUTHORISATIONCODE) ||
+    null;
+
   // Idempotencia atómica: solo transiciona Pending → Paid una vez.
+  // Guardamos Ds_Order de Redsys para poder hacer devoluciones REST después.
   const { data: order, error: orderError } = await supabase
     .from('orders')
-    .update({ order_status: 'Paid', payment_status: 'Paid' })
+    .update({
+      order_status: 'Paid',
+      payment_status: 'Paid',
+      redsys_order: orderIdNumeric,
+      ...(authCode ? { redsys_auth_code: authCode } : {}),
+    })
     .eq('order_id', orderUuid)
     .eq('order_status', 'Pending')
     .select('*, customer:customers(name, surname, email, phone)')

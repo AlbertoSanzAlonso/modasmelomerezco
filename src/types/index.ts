@@ -188,6 +188,9 @@ export interface Order {
   guest_phone?: string;
   /** Set when admin was emailed about unpaid/abandoned payment. */
   admin_unpaid_notified_at?: string | null;
+  /** Nº de pedido Redsys (Ds_Order) del cobro; necesario para devoluciones. */
+  redsys_order?: string | null;
+  redsys_auth_code?: string | null;
   items: OrderItem[];
   customer?: {
     name: string;

@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
-import { X, Truck, Copy, Check, Mail, Trash2, Store } from 'lucide-react';
+import { X, Truck, Copy, Check, Mail, Trash2, Store, Undo2 } from 'lucide-react';
 import { Button } from "@/components/ui/Button";
 import type { Order } from "@/types";
 import { api } from '@/lib/api';
 import { getOrderContact } from '@/lib/orderContact';
-import { canFulfillOrder } from '@/lib/orderPayment';
+import { canFulfillOrder, isOrderPaid } from '@/lib/orderPayment';
 import {
   STORE_PICKUP_ADDRESS,
   STORE_PICKUP_LABEL,
@@ -29,6 +29,7 @@ interface OrderDetailsModalProps {
   autoloadLabel?: boolean;
   onDelete?: (order: Order) => void;
   isDeleting?: boolean;
+  onRefunded?: (order: Order) => void;
 }
 
 export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
@@ -40,6 +41,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   autoloadLabel = false,
   onDelete,
   isDeleting = false,
+  onRefunded,
 }) => {
   const contact = getOrderContact(order);
   const openModal = useCartStore((s) => s.openModal);
@@ -49,6 +51,10 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
   const paymentLink = absoluteUrl(`/pagar/${order.order_id}`);
   const [linkCopied, setLinkCopied] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [refunding, setRefunding] = useState(false);
+  const alreadyRefunded = String(order.payment_status || '').toLowerCase() === 'refunded';
+  const canRefund = isOrderPaid(order) && !alreadyRefunded;
+  const hasRedsysRef = Boolean(order.redsys_order?.trim());
 
   const handleCopyPaymentLink = async () => {
     try {
@@ -92,6 +98,53 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
     } finally {
       setSendingEmail(false);
     }
+  };
+
+  const handleRefund = () => {
+    if (!canRefund || refunding) return;
+    if (!hasRedsysRef) {
+      openModal({
+        title: 'Sin referencia Redsys',
+        message:
+          'Este pedido se cobró antes de guardar la referencia de pasarela. Haz la devolución en Canales Redsys.',
+        type: 'warning',
+      });
+      return;
+    }
+
+    const shortId = order.order_id.split('-')[0].toUpperCase();
+    const amount = Number(order.total_amount || 0).toFixed(2);
+    openModal({
+      title: '¿Confirmar devolución?',
+      message: `Vas a devolver ${amount}€ del pedido #${shortId} por la pasarela Redsys.\n\nEl dinero volverá al mismo método de pago del cliente. Esta acción no se puede deshacer desde aquí.`,
+      type: 'confirm',
+      actionLabel: 'Sí, devolver dinero',
+      onConfirm: () => {
+        void (async () => {
+          setRefunding(true);
+          try {
+            const updated = await api.orders.refund(order.order_id);
+            onRefunded?.(updated);
+            openModal({
+              title: 'Devolución realizada',
+              message: `Se ha reembolsado ${amount}€ del pedido #${shortId}.`,
+              type: 'info',
+            });
+          } catch (err: unknown) {
+            openModal({
+              title: 'Error en la devolución',
+              message:
+                err instanceof Error
+                  ? err.message
+                  : 'No se pudo completar la devolución. Revisa Canales o inténtalo de nuevo.',
+              type: 'warning',
+            });
+          } finally {
+            setRefunding(false);
+          }
+        })();
+      },
+    });
   };
 
   return (
@@ -206,6 +259,43 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
               </div>
             </div>
           </div>
+
+          {(canRefund || alreadyRefunded) && (
+            <div className="space-y-6">
+              <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">
+                Devolución
+              </h4>
+              <div className="bg-red-500/5 p-6 border border-red-500/20 rounded-2xl space-y-4">
+                {alreadyRefunded ? (
+                  <p className="text-xs text-red-600 font-bold uppercase tracking-widest">
+                    Pedido reembolsado
+                  </p>
+                ) : (
+                  <>
+                    <p className="text-xs text-gray-500 font-bold leading-relaxed">
+                      Devuelve el importe total ({Number(order.total_amount || 0).toFixed(2)}€) al cliente a través de Redsys.
+                      Más adelante ampliaremos el módulo de devoluciones (parciales, stock, etc.).
+                    </p>
+                    {!hasRedsysRef && (
+                      <p className="text-[9px] font-black uppercase tracking-widest text-yellow-600">
+                        Sin referencia Redsys: usa Canales para este pedido
+                      </p>
+                    )}
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="w-full py-4 text-[10px] font-black tracking-widest italic border-red-500/40 text-red-600 hover:bg-red-500 hover:text-white"
+                      onClick={handleRefund}
+                      disabled={refunding || !hasRedsysRef}
+                    >
+                      <Undo2 className="w-4 h-4 mr-2" />
+                      {refunding ? 'DEVOLVIENDO…' : 'DEVOLVER DINERO (REDSYS)'}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
 
           {paymentPending && (
             <div className="space-y-6">

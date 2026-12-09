@@ -4,7 +4,11 @@ import type { Order, OrderItem } from '../src/types/index.js';
 import {
   sendAdminNewOrderEmail,
   sendAdminUnpaidOrdersEmail,
+  sendCustomerPaymentReminderEmail,
+  verifyPaymentReminderToken,
 } from '../src/lib/emails/adminNewOrderNotification.js';
+import { isOrderPaid } from '../src/lib/orderPayment.js';
+import { getOrderContact } from '../src/lib/orderContact.js';
 import { handleAdminAnalytics } from './_adminAnalytics.js';
 
 const UNPAID_RETRY_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 horas
@@ -182,9 +186,119 @@ async function handleUnpaidDigest(
   return { groups: byEmail.size, notified };
 }
 
+function firstQuery(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return String(value[0] || '').trim();
+  return String(value || '').trim();
+}
+
+function htmlPage(title: string, body: string, ok: boolean): string {
+  const color = ok ? '#059669' : '#b45309';
+  return `<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>${title}</title>
+</head>
+<body style="font-family: system-ui, sans-serif; background:#fafafa; margin:0; padding:40px 16px;">
+  <div style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #eee;border-radius:12px;padding:32px;text-align:center;">
+    <p style="margin:0 0 8px 0;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#888;">Modas Me lo Merezco</p>
+    <h1 style="margin:0 0 16px 0;font-size:22px;color:${color};">${title}</h1>
+    <p style="margin:0;color:#333;line-height:1.5;">${body}</p>
+  </div>
+</body>
+</html>`;
+}
+
+async function handleSendPaymentReminder(
+  req: VercelRequest,
+  res: VercelResponse,
+): Promise<void> {
+  const orderId = firstQuery(req.query.orderId as string | string[] | undefined);
+  const token = firstQuery(req.query.token as string | string[] | undefined);
+
+  if (!orderId || !token || !verifyPaymentReminderToken(orderId, token)) {
+    res.status(403).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(
+      htmlPage(
+        'Enlace no válido',
+        'Este enlace ha caducado o no es correcto. Abre el pedido en el admin y envía el aviso desde ahí.',
+        false,
+      ),
+    );
+    return;
+  }
+
+  const supabase = getSupabase();
+  if (!supabase) {
+    res.status(500).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(htmlPage('Error', 'Base de datos no configurada.', false));
+    return;
+  }
+
+  const { data: order, error } = await supabase
+    .from('orders')
+    .select('*, customer:customers(name, surname, email, phone)')
+    .eq('order_id', orderId)
+    .maybeSingle();
+
+  if (error || !order) {
+    res.status(404).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(htmlPage('Pedido no encontrado', 'No encontramos ese pedido.', false));
+    return;
+  }
+
+  const typed = order as Order;
+  if (isOrderPaid(typed) || typed.order_status === 'Cancelled') {
+    res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(
+      htmlPage(
+        'No hace falta avisar',
+        'Este pedido ya está pagado o cancelado. No se ha enviado ningún correo al cliente.',
+        true,
+      ),
+    );
+    return;
+  }
+
+  const contact = getOrderContact(typed);
+  if (!(contact.email || typed.customer_email)) {
+    res.status(400).setHeader('Content-Type', 'text/html; charset=utf-8');
+    res.send(
+      htmlPage(
+        'Sin email de cliente',
+        'Este pedido no tiene correo de cliente; no se puede enviar el aviso.',
+        false,
+      ),
+    );
+    return;
+  }
+
+  const result = await sendCustomerPaymentReminderEmail(typed);
+  res.status(result.ok ? 200 : 500).setHeader('Content-Type', 'text/html; charset=utf-8');
+  if (result.ok) {
+    res.send(
+      htmlPage(
+        'Aviso enviado',
+        `Se ha enviado el correo de pago a <strong>${result.email}</strong>.`,
+        true,
+      ),
+    );
+    return;
+  }
+
+  res.send(
+    htmlPage(
+      'No se pudo enviar',
+      result.error || 'Error desconocido al enviar el correo.',
+      false,
+    ),
+  );
+}
+
 /**
  * POST: aviso de nuevo pedido al admin, o check-unpaid tras checkout.
- * GET: analíticas Vercel, o digest unpaid si es cron de Vercel.
+ * GET: botón email (send-payment-reminder), digest unpaid (cron), o analíticas.
  * Un solo endpoint para no superar el límite Hobby (máx. 12 functions).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -200,6 +314,24 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   }
 
   if (req.method === 'GET') {
+    const action = firstQuery(req.query.action as string | string[] | undefined);
+    if (action === 'send-payment-reminder') {
+      try {
+        await handleSendPaymentReminder(req, res);
+      } catch (error) {
+        console.error('[notify-admin-order] send-payment-reminder', error);
+        res.status(500).setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.send(
+          htmlPage(
+            'Error',
+            error instanceof Error ? error.message : 'Error al enviar el aviso',
+            false,
+          ),
+        );
+      }
+      return;
+    }
+
     if (isVercelCron(req)) {
       const supabase = getSupabase();
       if (!supabase) {

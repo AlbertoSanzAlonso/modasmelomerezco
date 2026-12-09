@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import nodemailer from 'nodemailer';
 import type { Order, OrderItem } from '../../types/index.js';
 import { getOrderContact } from '../orderContact.js';
@@ -9,6 +10,53 @@ import {
 } from '../orderEmailHtml.js';
 
 const LOGO_URL = 'https://www.modasmelomerezco.es/logo.png';
+const PAYMENT_REMINDER_TOKEN_TTL_SEC = 7 * 24 * 60 * 60; // 7 días
+
+function getAdminActionSecret(): string {
+  return (
+    process.env.ADMIN_ACTION_SECRET?.trim() ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() ||
+    process.env.GMAIL_APP_PASSWORD?.trim() ||
+    ''
+  );
+}
+
+/** Token firmado para el botón del correo admin → enviar recordatorio al cliente. */
+export function createPaymentReminderToken(orderId: string): string {
+  const secret = getAdminActionSecret();
+  const exp = Math.floor(Date.now() / 1000) + PAYMENT_REMINDER_TOKEN_TTL_SEC;
+  const payload = `${orderId}.${exp}`;
+  const sig = crypto.createHmac('sha256', secret || 'melomerezco-admin').update(payload).digest('base64url');
+  return `${exp}.${sig}`;
+}
+
+export function verifyPaymentReminderToken(orderId: string, token: string): boolean {
+  const secret = getAdminActionSecret();
+  const [expRaw, sig] = String(token || '').split('.');
+  const exp = Number.parseInt(expRaw || '', 10);
+  if (!sig || !Number.isFinite(exp) || exp < Math.floor(Date.now() / 1000)) {
+    return false;
+  }
+  const payload = `${orderId}.${exp}`;
+  const expected = crypto
+    .createHmac('sha256', secret || 'melomerezco-admin')
+    .update(payload)
+    .digest('base64url');
+  const a = Buffer.from(sig);
+  const b = Buffer.from(expected);
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function buildSendPaymentReminderUrl(adminBaseUrl: string, orderId: string): string {
+  const token = createPaymentReminderToken(orderId);
+  const params = new URLSearchParams({
+    action: 'send-payment-reminder',
+    orderId,
+    token,
+  });
+  return `${adminBaseUrl.replace(/\/$/, '')}/api/notify-admin-order?${params.toString()}`;
+}
 
 const DEFAULT_ADMIN_ORDER_EMAILS = [
   'infobenalumox@gmail.com',
@@ -185,8 +233,10 @@ export function buildAdminPaymentFailedEmailHtml(
   const totalsHtml = buildOrderTotalsEmailHtml({ ...order, items });
   const adminOrderUrl = buildAdminOrderUrl(adminBaseUrl, order.order_id);
   const paymentLink = `${adminBaseUrl}/pagar/${order.order_id}`;
+  const sendReminderUrl = buildSendPaymentReminderUrl(adminBaseUrl, order.order_id);
   const reason = describeRedsysFailureCode(responseCode);
   const paymentLabel = order.payment_method || 'Redsys';
+  const customerEmail = contact.email || '—';
 
   return `
     <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #fde68a; padding: 40px; border-radius: 10px; background: #ffffff;">
@@ -207,13 +257,18 @@ export function buildAdminPaymentFailedEmailHtml(
         <strong>Motivo:</strong> ${reason}
       </p>
 
-      <p style="text-align: center; font-size: 13px; color: #555; line-height: 1.5;">
-        Puedes abrir el pedido en el panel de administración para revisar los detalles y <strong>enviarle el correo con el enlace de pago</strong>.
-      </p>
-
       <div style="text-align: center; margin: 28px 0;">
-        <a href="${adminOrderUrl}" style="background: #d97706; color: #fff; padding: 16px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 12px;">
-          Ver pedido en admin y enviar enlace de pago
+        <a href="${sendReminderUrl}" style="background: #111; color: #fff; padding: 16px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 12px;">
+          Enviar aviso de pago al cliente
+        </a>
+        <p style="margin: 10px 0 0 0; font-size: 12px; color: #666;">
+          Se enviará un correo a <strong>${customerEmail}</strong> con el enlace para pagar.
+        </p>
+      </div>
+
+      <div style="text-align: center; margin: 8px 0 28px 0;">
+        <a href="${adminOrderUrl}" style="background: #d97706; color: #fff; padding: 12px 22px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 11px;">
+          Ver pedido en admin
         </a>
       </div>
 
@@ -369,6 +424,7 @@ export async function sendAdminPaymentFailedEmail(
   const adminBaseUrl = getSiteUrl();
   const adminOrderUrl = buildAdminOrderUrl(adminBaseUrl, order.order_id);
   const paymentLink = `${adminBaseUrl}/pagar/${order.order_id}`;
+  const sendReminderUrl = buildSendPaymentReminderUrl(adminBaseUrl, order.order_id);
   const orderItems = resolveOrderItems(order, items);
   const orderId = order.order_id.split('-')[0].toUpperCase();
   const contact = getOrderContact(order);
@@ -387,7 +443,8 @@ export async function sendAdminPaymentFailedEmail(
         `Motivo: ${reason}`,
         `Cliente: ${contact.name || '—'} | ${contact.email || '—'} | ${contact.phone || '—'}`,
         `Total: ${Number(order.total_amount || 0).toFixed(2)}€`,
-        `Abrir pedido en admin para enviar correo de pago: ${adminOrderUrl}`,
+        `Enviar aviso de pago al cliente: ${sendReminderUrl}`,
+        `Ver pedido en admin: ${adminOrderUrl}`,
         `Enlace directo de pago: ${paymentLink}`,
       ].join('\n'),
     });
@@ -422,10 +479,12 @@ export function buildAdminUnpaidOrdersEmailHtml(
   const primaryId = shortOrderId(primary.order_id);
   const adminOrderUrl = buildAdminOrderUrl(adminBaseUrl, primary.order_id);
   const paymentLink = `${adminBaseUrl}/pagar/${primary.order_id}`;
+  const sendReminderUrl = buildSendPaymentReminderUrl(adminBaseUrl, primary.order_id);
   const isRetry = orders.length > 1;
   const reason = isRetry
     ? `El cliente ha iniciado ${orders.length} intentos de pago sin completarlos.`
     : 'El cliente salió de la pasarela o no completó el pago.';
+  const customerEmail = contact.email || '—';
 
   const rowsHtml = orders
     .map((order) => {
@@ -476,8 +535,17 @@ export function buildAdminUnpaidOrdersEmailHtml(
       </p>
 
       <div style="text-align: center; margin: 28px 0;">
-        <a href="${adminOrderUrl}" style="background: #d97706; color: #fff; padding: 16px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 12px;">
-          Ver pedido en admin y enviar enlace de pago
+        <a href="${sendReminderUrl}" style="background: #111; color: #fff; padding: 16px 28px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 12px;">
+          Enviar aviso de pago al cliente
+        </a>
+        <p style="margin: 10px 0 0 0; font-size: 12px; color: #666;">
+          Se enviará un correo a <strong>${customerEmail}</strong> con el enlace para pagar.
+        </p>
+      </div>
+
+      <div style="text-align: center; margin: 8px 0 28px 0;">
+        <a href="${adminOrderUrl}" style="background: #d97706; color: #fff; padding: 12px 22px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 11px;">
+          Ver pedido en admin
         </a>
       </div>
 
@@ -552,6 +620,7 @@ export async function sendAdminUnpaidOrdersEmail(orders: Order[]): Promise<boole
   const contact = getOrderContact(primary);
   const adminOrderUrl = buildAdminOrderUrl(adminBaseUrl, primary.order_id);
   const paymentLink = `${adminBaseUrl}/pagar/${primary.order_id}`;
+  const sendReminderUrl = buildSendPaymentReminderUrl(adminBaseUrl, primary.order_id);
   const html = buildAdminUnpaidOrdersEmailHtml(orders, adminBaseUrl);
   const gmailUser = process.env.GMAIL_USER!;
   const isRetry = orders.length > 1;
@@ -573,6 +642,7 @@ export async function sendAdminUnpaidOrdersEmail(orders: Order[]): Promise<boole
         `Cliente: ${contact.name || '—'} | ${contact.email || '—'} | ${contact.phone || '—'}`,
         `Pedidos: ${orders.map((o) => `#${shortOrderId(o.order_id)}`).join(', ')}`,
         `Total (último): ${Number(primary.total_amount || 0).toFixed(2)}€`,
+        `Enviar aviso de pago al cliente: ${sendReminderUrl}`,
         `Abrir pedido en admin: ${adminOrderUrl}`,
         `Enlace directo de pago: ${paymentLink}`,
       ].join('\n'),
@@ -581,6 +651,74 @@ export async function sendAdminUnpaidOrdersEmail(orders: Order[]): Promise<boole
   } catch (err) {
     console.error('[admin-unpaid-email] Error enviando aviso de pago pendiente:', err);
     return false;
+  }
+}
+
+/** Correo al cliente con el enlace para completar el pago (desde botón del admin). */
+export async function sendCustomerPaymentReminderEmail(
+  order: Order,
+): Promise<{ ok: boolean; email?: string; error?: string }> {
+  const transporter = createGmailTransporter();
+  if (!transporter) {
+    return { ok: false, error: 'Gmail no configurado' };
+  }
+
+  const contact = getOrderContact(order);
+  const customerEmail = (contact.email || order.customer_email || '').trim();
+  if (!customerEmail) {
+    return { ok: false, error: 'El pedido no tiene email de cliente' };
+  }
+
+  const adminBaseUrl = getSiteUrl();
+  const paymentLink = `${adminBaseUrl}/pagar/${order.order_id}`;
+  const orderId = shortOrderId(order.order_id);
+  const name = contact.name || 'cliente';
+  const total = Number(order.total_amount ?? 0).toFixed(2);
+  const gmailUser = process.env.GMAIL_USER!;
+
+  const html = `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; padding: 40px; border-radius: 10px;">
+      <div style="text-align: center; margin-bottom: 10px;">
+        <img src="${LOGO_URL}" alt="Modas Me lo Merezco" style="width: 180px; height: auto;">
+      </div>
+      <h2 style="color: #000; text-transform: uppercase; font-style: italic; text-align: center;">
+        Completa el pago de tu pedido <span style="color: #ff3366;">#${orderId}</span>
+      </h2>
+      <p style="text-align: center;">Hola <strong>${name}</strong>,</p>
+      <p style="text-align: center; line-height: 1.6; color: #333;">
+        Tu pedido por <strong>${total} €</strong> está pendiente de pago. Pulsa el botón para terminarlo de forma segura.
+      </p>
+      <div style="margin: 35px 0; text-align: center;">
+        <a href="${paymentLink}" style="background: #000; color: #fff; padding: 16px 28px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px;">
+          Completar pago
+        </a>
+      </div>
+      <p style="text-align: center; font-size: 12px; color: #888; word-break: break-all;">
+        O copia este enlace:<br>
+        <a href="${paymentLink}" style="color: #ff3366;">${paymentLink}</a>
+      </p>
+      <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;" />
+      <p style="font-size: 11px; color: #999; text-align: center;">
+        Si no iniciaste este pedido, puedes ignorar este correo.
+      </p>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from: `"Modas Me lo Merezco" <${gmailUser}>`,
+      to: customerEmail,
+      subject: `Completa el pago de tu pedido #${orderId} - Modas Me lo Merezco`,
+      html,
+    });
+    return { ok: true, email: customerEmail };
+  } catch (err) {
+    console.error('[customer-payment-reminder] Error:', err);
+    return {
+      ok: false,
+      email: customerEmail,
+      error: err instanceof Error ? err.message : 'Error al enviar',
+    };
   }
 }
 

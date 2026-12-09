@@ -1,22 +1,23 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { getCanonicalSiteUrl } from '../_siteUrl.js';
+import { getCanonicalSiteUrl } from './_siteUrl.js';
 import {
   decodeRedsysMerchantParameters,
   extractOrderUuidFromParams,
   extractRedsysMerchantParameters,
   processRedsysPayment,
-} from '../_redsysConfirm.js';
+} from './_redsysConfirm.js';
 
 /**
- * Redsys hace GET/POST a URLOK/URLKO. En una SPA eso puede dejar al usuario
- * “colgado” o perder query params al redirigir a rutas protegidas.
- * Además, en URLOK verificamos la firma HMAC-SHA256 de Redsys y confirmamos
- * el pedido como respaldo idempotente si el webhook servidor-a-servidor falló
- * (p. ej. bloqueo de Cloudflare/WAF o fallo temporal).
+ * Redsys hace GET/POST a URLOK/URLKO. Redirigimos a /pedido-confirmado
+ * con payment=success|pending y el UUID del pedido.
+ *
+ * Además, en URLOK verificamos la firma HMAC-SHA256 y confirmamos el pedido
+ * como respaldo idempotente si el webhook falló.
  */
 function resolveOrigin(req: VercelRequest): string {
   const forwardedHost = req.headers['x-forwarded-host'];
-  const hostHeader = (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host;
+  const hostHeader =
+    (Array.isArray(forwardedHost) ? forwardedHost[0] : forwardedHost) || req.headers.host;
   const host = hostHeader?.split(',')[0]?.trim();
   const forwardedProto = req.headers['x-forwarded-proto'];
   let proto =

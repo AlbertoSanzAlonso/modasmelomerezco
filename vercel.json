@@ -26,6 +26,14 @@
       "destination": "/api/notify-admin-order"
     },
     {
+      "source": "/api/redsys/return-ok",
+      "destination": "/api/redsys-return?result=return-ok"
+    },
+    {
+      "source": "/api/redsys/return-ko",
+      "destination": "/api/redsys-return?result=return-ko"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/:path*"
     },

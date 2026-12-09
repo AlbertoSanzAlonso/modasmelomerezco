@@ -6,6 +6,7 @@ import {
   sendAdminNewOrderEmail,
   sendAdminUnpaidOrdersEmail,
   sendCustomerPaymentReminderEmail,
+  sendRefundConfirmationEmails,
   verifyApproveCancelRefundToken,
   verifyPaymentReminderToken,
   verifyRequestCancelToken,
@@ -388,7 +389,14 @@ async function executeOrderRefund(
     };
   }
 
-  return { ok: true, order: updated as Order };
+  const refunded = updated as Order;
+  try {
+    await sendRefundConfirmationEmails(refunded);
+  } catch (err) {
+    console.error('[notify-admin-order] emails de devolución', err);
+  }
+
+  return { ok: true, order: refunded };
 }
 
 async function handleRequestCancel(

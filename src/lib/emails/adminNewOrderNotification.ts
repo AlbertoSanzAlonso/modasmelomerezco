@@ -887,3 +887,181 @@ export async function sendOrderPaidEmails(
     admin: adminResult.status === 'fulfilled',
   };
 }
+
+/** Confirmación al cliente cuando el reembolso ya está hecho. */
+export async function sendCustomerRefundConfirmationEmail(
+  order: Order,
+  items: OrderItem[] = [],
+): Promise<boolean> {
+  const contact = getOrderContact(order);
+  const customerEmail = (contact.email || order.customer_email || '').trim();
+  if (!customerEmail) {
+    console.warn('[customer-refund-email] Pedido sin email; no se envía confirmación.');
+    return false;
+  }
+
+  const transporter = createGmailTransporter();
+  if (!transporter) {
+    console.warn('[customer-refund-email] Gmail no configurado.');
+    return false;
+  }
+
+  const orderItems = resolveOrderItems(order, items);
+  const orderId = shortOrderId(order.order_id);
+  const total = Number(order.total_amount || 0).toFixed(2);
+  const itemsHtml = orderItems.length > 0 ? buildOrderItemsEmailRows(orderItems) : '';
+  const tableHead = buildOrderItemsEmailTableHead(orderItems);
+  const gmailUser = process.env.GMAIL_USER!;
+  const firstName = (contact.name || '').trim().split(/\s+/)[0] || '';
+
+  const html = `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #eee; padding: 40px; border-radius: 10px;">
+      <div style="text-align: center; margin-bottom: 10px;">
+        <img src="${LOGO_URL}" alt="Modas Me lo Merezco" style="width: 200px; height: auto;">
+      </div>
+      <div style="background: #ecfdf5; border: 1px solid #6ee7b7; color: #065f46; padding: 12px 16px; border-radius: 8px; text-align: center; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px;">
+        Devolución confirmada
+      </div>
+      <h1 style="color: #000; text-transform: uppercase; font-style: italic; border-bottom: 2px solid #10b981; padding-bottom: 20px; text-align: center; font-size: 22px;">
+        Pedido <span style="color: #10b981;">#${orderId}</span> reembolsado
+      </h1>
+      <p style="text-align: center; font-size: 15px; color: #333; line-height: 1.5;">
+        ${firstName ? `Hola ${firstName},` : 'Hola,'}
+      </p>
+      <p style="text-align: center; font-size: 14px; color: #333; line-height: 1.5;">
+        Hemos <strong>cancelado tu pedido</strong> y el reembolso de <strong>${total}€</strong> ya está en marcha.
+        El dinero volverá a tu mismo método de pago en unos días laborables (según tu banco).
+      </p>
+      ${
+        orderItems.length > 0
+          ? `
+      <div style="margin: 30px 0;">
+        <h3 style="border-bottom: 1px solid #eee; padding-bottom: 10px; text-transform: uppercase; font-size: 12px; color: #888;">Pedido cancelado</h3>
+        <table style="width: 100%; border-collapse: collapse;">
+          <thead>${tableHead}</thead>
+          <tbody>${itemsHtml}</tbody>
+        </table>
+        <p style="margin-top: 16px; text-align: right; font-weight: bold; font-size: 14px;">Total reembolsado: ${total}€</p>
+      </div>`
+          : `
+      <p style="text-align: center; font-size: 14px; font-weight: bold; margin: 24px 0;">Total reembolsado: ${total}€</p>`
+      }
+      <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;" />
+      <p style="font-size: 11px; color: #999; text-align: center;">
+        Si tienes alguna duda, responde a este email. Gracias por confiar en Modas Me lo Merezco.
+      </p>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from: `"Modas Me lo Merezco" <${gmailUser}>`,
+      to: customerEmail,
+      subject: `Devolución confirmada #${orderId} — ${total}€`,
+      html,
+      text: [
+        firstName ? `Hola ${firstName},` : 'Hola,',
+        `Hemos cancelado el pedido #${orderId} y reembolsado ${total}€.`,
+        'El dinero volverá a tu mismo método de pago en unos días laborables.',
+      ].join('\n'),
+    });
+    return true;
+  } catch (err) {
+    console.error('[customer-refund-email] Error:', err);
+    return false;
+  }
+}
+
+/** Aviso al admin cuando el reembolso Redsys ya está hecho. */
+export async function sendAdminRefundConfirmationEmail(
+  order: Order,
+): Promise<boolean> {
+  const transporter = createGmailTransporter();
+  if (!transporter) {
+    console.warn('[admin-refund-email] Gmail no configurado.');
+    return false;
+  }
+
+  const to = getAdminOrderNotifyEmail();
+  const adminBaseUrl = getSiteUrl();
+  const orderId = shortOrderId(order.order_id);
+  const contact = getOrderContact(order);
+  const adminOrderUrl = buildAdminOrderUrl(adminBaseUrl, order.order_id);
+  const total = Number(order.total_amount || 0).toFixed(2);
+  const gmailUser = process.env.GMAIL_USER!;
+  const redsysRef = order.redsys_order?.trim() || '—';
+
+  const html = `
+    <div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; border: 1px solid #a7f3d0; padding: 40px; border-radius: 10px; background: #ffffff;">
+      <div style="text-align: center; margin-bottom: 20px;">
+        <img src="${LOGO_URL}" alt="Modas Me lo Merezco" style="width: 180px; height: auto;">
+      </div>
+      <div style="background: #ecfdf5; border: 1px solid #34d399; color: #065f46; padding: 12px 16px; border-radius: 8px; text-align: center; font-size: 12px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 20px;">
+        Devolución completada (Redsys)
+      </div>
+      <h1 style="color: #000; text-transform: uppercase; font-style: italic; text-align: center; font-size: 22px;">
+        Pedido <span style="color: #059669;">#${orderId}</span>
+      </h1>
+      <p style="text-align: center; font-size: 14px; color: #333; line-height: 1.5;">
+        El reembolso de <strong>${total}€</strong> se ha ejecutado y el pedido queda <strong>cancelado</strong>.
+      </p>
+      <div style="background: #ecfdf5; border: 1px solid #a7f3d0; padding: 20px; border-radius: 8px; margin: 24px 0; font-size: 14px;">
+        <p style="margin: 4px 0;"><strong>Cliente:</strong> ${contact.name || '—'}</p>
+        <p style="margin: 4px 0;"><strong>Email:</strong> ${contact.email || '—'}</p>
+        <p style="margin: 4px 0;"><strong>Teléfono:</strong> ${contact.phone || '—'}</p>
+        <p style="margin: 4px 0;"><strong>Total reembolsado:</strong> ${total}€</p>
+        <p style="margin: 4px 0;"><strong>Ref. Redsys:</strong> ${redsysRef}</p>
+      </div>
+      <div style="text-align: center; margin-top: 16px;">
+        <a href="${adminOrderUrl}" style="background: #059669; color: #fff; padding: 14px 24px; text-decoration: none; border-radius: 8px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px; font-size: 11px;">
+          Ver pedido en admin
+        </a>
+      </div>
+    </div>
+  `;
+
+  try {
+    await transporter.sendMail({
+      from: `"Modas Me lo Merezco" <${gmailUser}>`,
+      to,
+      subject: `✅ Devolución hecha #${orderId} — ${total}€`,
+      html,
+      text: [
+        `Devolución completada del pedido #${orderId}.`,
+        `Cliente: ${contact.name || '—'} | ${contact.email || '—'}`,
+        `Total: ${total}€`,
+        `Ref. Redsys: ${redsysRef}`,
+        `Admin: ${adminOrderUrl}`,
+      ].join('\n'),
+    });
+    return true;
+  } catch (err) {
+    console.error('[admin-refund-email] Error:', err);
+    return false;
+  }
+}
+
+/** Tras reembolso OK: avisa al cliente y al admin (no bloquea si falla el correo). */
+export async function sendRefundConfirmationEmails(
+  order: Order,
+  items: OrderItem[] = [],
+): Promise<{ customer: boolean; admin: boolean }> {
+  const orderItems = resolveOrderItems(order, items);
+  const [customerResult, adminResult] = await Promise.allSettled([
+    sendCustomerRefundConfirmationEmail(order, orderItems),
+    sendAdminRefundConfirmationEmail(order),
+  ]);
+
+  if (customerResult.status === 'rejected') {
+    console.error('[refund-email] Error confirmación cliente:', customerResult.reason);
+  }
+  if (adminResult.status === 'rejected') {
+    console.error('[refund-email] Error aviso admin:', adminResult.reason);
+  }
+
+  return {
+    customer:
+      customerResult.status === 'fulfilled' ? Boolean(customerResult.value) : false,
+    admin: adminResult.status === 'fulfilled' ? Boolean(adminResult.value) : false,
+  };
+}

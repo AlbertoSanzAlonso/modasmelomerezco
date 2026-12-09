@@ -619,16 +619,6 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.status(400).json({ message: 'Falta orderId' });
       }
 
-      const authHeader = req.headers.authorization;
-      if (!authHeader?.startsWith('Bearer ')) {
-        return res.status(401).json({ message: 'No autorizado' });
-      }
-      const token = authHeader.slice(7).trim();
-      const { data: userData, error: userError } = await supabase.auth.getUser(token);
-      if (userError || !userData.user) {
-        return res.status(401).json({ message: 'Sesión inválida' });
-      }
-
       const { data: order, error: orderError } = await supabase
         .from('orders')
         .select('*, customer:customers(name, surname, email, phone)')
@@ -640,17 +630,26 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const typed = order as Order;
-      const userEmail = (userData.user.email || '').toLowerCase().trim();
-      const orderEmail = (typed.customer_email || typed.customer?.email || '')
-        .toLowerCase()
-        .trim();
-      const ownsByEmail = Boolean(userEmail && orderEmail && userEmail === orderEmail);
-      const ownsById = Boolean(
-        typed.customer_id && userData.user.id && typed.customer_id === userData.user.id,
-      );
-      if (!ownsByEmail && !ownsById) {
-        return res.status(403).json({ message: 'No puedes cancelar este pedido' });
+      const authHeader = req.headers.authorization;
+      if (authHeader?.startsWith('Bearer ')) {
+        const token = authHeader.slice(7).trim();
+        const { data: userData, error: userError } = await supabase.auth.getUser(token);
+        if (userError || !userData.user) {
+          return res.status(401).json({ message: 'Sesión inválida' });
+        }
+        const userEmail = (userData.user.email || '').toLowerCase().trim();
+        const orderEmail = (typed.customer_email || typed.customer?.email || '')
+          .toLowerCase()
+          .trim();
+        const ownsByEmail = Boolean(userEmail && orderEmail && userEmail === orderEmail);
+        const ownsById = Boolean(
+          typed.customer_id && userData.user.id && typed.customer_id === userData.user.id,
+        );
+        if (!ownsByEmail && !ownsById) {
+          return res.status(403).json({ message: 'No puedes cancelar este pedido' });
+        }
       }
+      // Sin sesión: el UUID del pedido (de la página de confirmación) actúa como capacidad.
 
       const result = await markCancelRequestedAndNotifyAdmin(supabase, typed);
       if (!result.ok) {

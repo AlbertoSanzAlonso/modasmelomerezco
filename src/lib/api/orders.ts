@@ -163,7 +163,7 @@ export const orders = {
     return data.length;
   },
 
-  /** Cliente autenticado: solicita cancelación antes del envío (avisa al admin). */
+  /** Solicita cancelación antes del envío (cuenta o página de confirmación con UUID). */
   requestCancel: async (order_id: string): Promise<{ already?: boolean }> => {
     const { data: sessionData } = await supabase.auth.getSession();
     let accessToken = sessionData.session?.access_token || '';
@@ -171,16 +171,17 @@ export const orders = {
       const { data: refreshed } = await supabase.auth.refreshSession();
       accessToken = refreshed.session?.access_token || '';
     }
-    if (!accessToken) {
-      throw new Error('Sesión no disponible. Inicia sesión para cancelar el pedido.');
+
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+    };
+    if (accessToken) {
+      headers.Authorization = `Bearer ${accessToken}`;
     }
 
     const response = await fetch('/api/notify-admin-order', {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${accessToken}`,
-      },
+      headers,
       body: JSON.stringify({ action: 'request-cancel', orderId: order_id }),
     });
 

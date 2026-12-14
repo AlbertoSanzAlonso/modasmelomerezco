@@ -27,7 +27,12 @@ interface CheckoutAddressFormProps {
   requireGuestContact?: boolean;
   /** Localidades sugeridas para el CP actual (si hay varias). */
   zipMunicipalities?: string[];
+  /** Tipo de envío: oculta campos innecesarios en local / punto Nacex. */
+  shippingOption?: 'home' | 'local' | 'nacex_point';
 }
+
+const fieldClass =
+  'w-full bg-gray-50 border border-gray-200 px-3 py-2.5 md:px-6 md:py-4 text-xs md:text-sm font-bold focus:border-primary outline-none text-secondary';
 
 export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
   formData,
@@ -41,8 +46,12 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
   hasAddresses,
   requireGuestContact = false,
   zipMunicipalities = [],
+  shippingOption = 'home',
 }) => {
   const [customCityMode, setCustomCityMode] = useState(false);
+
+  const needsFullAddress = shippingOption === 'home';
+  const needsZip = shippingOption === 'home' || shippingOption === 'nacex_point';
 
   const provinceCities =
     formData.province && CITIES_BY_PROVINCE[formData.province]
@@ -69,12 +78,25 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
       formData.city !== 'otra' &&
       !citySelectOptions.includes(formData.city));
 
+  const title =
+    shippingOption === 'local'
+      ? requireGuestContact
+        ? 'Tus datos de contacto'
+        : 'Tus datos'
+      : shippingOption === 'nacex_point'
+        ? requireGuestContact
+          ? 'Contacto y código postal'
+          : 'Código postal'
+        : requireGuestContact
+          ? 'Tus datos de contacto y envío'
+          : 'Dirección de Envío';
+
   return (
     <section>
-      <h3 className="text-xs font-black tracking-[0.4em] uppercase text-primary mb-8">
-        {requireGuestContact ? 'Tus datos de contacto y envío' : 'Dirección de Envío'}
+      <h3 className="text-[10px] md:text-xs font-black tracking-[0.3em] md:tracking-[0.4em] uppercase text-primary mb-3 md:mb-8">
+        {title}
       </h3>
-      <div className="grid grid-cols-2 gap-6">
+      <div className="grid grid-cols-2 gap-2 md:gap-6">
         {requireGuestContact && (
           <>
             <input
@@ -82,7 +104,7 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
               placeholder="EMAIL *"
               required
               autoComplete="email"
-              className="col-span-2 bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
+              className={`col-span-2 ${fieldClass}`}
               value={formData.email || ''}
               onChange={(e) => setFormData({ ...formData, email: e.target.value })}
             />
@@ -91,162 +113,178 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
               placeholder="TELÉFONO *"
               required
               autoComplete="tel"
-              className="col-span-2 bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
+              className={`col-span-2 ${fieldClass}`}
               value={formData.phone || ''}
               onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/[^\d+\s]/g, '') })}
             />
           </>
         )}
-        <input 
-          placeholder="NOMBRE *" 
+        <input
+          placeholder="NOMBRE *"
           required
-          className="bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
+          className={fieldClass}
           value={formData.name}
-          onChange={(e) => setFormData({...formData, name: e.target.value})}
+          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
         />
-        <input 
-          placeholder="APELLIDOS *" 
+        <input
+          placeholder="APELLIDOS *"
           required
-          className="bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
+          className={fieldClass}
           value={formData.surname}
-          onChange={(e) => setFormData({...formData, surname: e.target.value})}
+          onChange={(e) => setFormData({ ...formData, surname: e.target.value })}
         />
-        <div className="col-span-2 relative">
-          <input 
-            placeholder="CÓDIGO POSTAL *" 
-            required
-            maxLength={5}
-            autoComplete="off"
-            className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
-            value={formData.zip}
-            onChange={(e) => setFormData({...formData, zip: e.target.value.replace(/\D/g, '')})}
-          />
-          {isLocating && <Loader2 className="w-4 h-4 animate-spin text-primary absolute right-4 top-1/2 -translate-y-1/2" />}
-        </div>
 
-        <div className="relative">
-          <select
-            required
-            className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary appearance-none"
-            value={formData.province}
-            onChange={(e) => {
-              setCustomCityMode(false);
-              onProvinceChange(e.target.value);
-            }}
-          >
-            <option value="" disabled>PROVINCIA *</option>
-            {SHIPPING_PROVINCES.map(prov => (
-              <option key={prov} value={prov}>{prov}</option>
-            ))}
-          </select>
-        </div>
-
-        <div className="relative space-y-1">
-          {showCityTextInput ? (
-            <>
-              <input
-                type="text"
-                placeholder="CIUDAD / LOCALIDAD *"
-                required
-                autoFocus={customCityMode}
-                autoComplete="address-level2"
-                className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
-                value={formData.city === 'otra' ? '' : formData.city}
-                onChange={(e) => onCityChange(e.target.value)}
-              />
-              {useCitySelect && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCustomCityMode(false);
-                    onCityChange('');
-                  }}
-                  className="text-[10px] font-bold tracking-wide text-secondary/50 uppercase hover:text-primary transition-colors px-1"
-                >
-                  Elegir de la lista
-                </button>
-              )}
-            </>
-          ) : (
-            <select
+        {needsZip && (
+          <div className={`${needsFullAddress ? 'col-span-2' : 'col-span-2'} relative`}>
+            <input
+              placeholder="CÓDIGO POSTAL *"
               required
-              autoComplete="address-level2"
-              className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary appearance-none"
-              value={formData.city}
-              onChange={(e) => {
-                const value = e.target.value;
-                if (value === 'otra') {
-                  setCustomCityMode(true);
-                  onCityChange('');
-                  return;
-                }
-                setCustomCityMode(false);
-                onCityChange(value);
-              }}
-            >
-              <option value="" disabled>
-                {zipMunicipalities.length > 1 ? 'LOCALIDAD *' : 'CIUDAD *'}
-              </option>
-              {citySelectOptions.map((city) => (
-                <option key={city} value={city}>
-                  {city}
-                </option>
-              ))}
-              <option value="otra">OTRA...</option>
-            </select>
-          )}
-          {zipMunicipalities.length > 1 && !showCityTextInput && (
-            <p className="text-[10px] text-secondary/60 font-bold uppercase tracking-wide px-1">
-              Este código postal tiene varias localidades: elige la correcta en el desplegable.
-            </p>
-          )}
-        </div>
-
-        <input 
-          placeholder="DIRECCIÓN (CALLE Y NÚMERO) *" 
-          required
-          className="col-span-2 bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
-          value={formData.address}
-          onChange={(e) => setFormData({...formData, address: e.target.value})}
-        />
-
-        <div className="grid grid-cols-3 gap-4 col-span-2">
-          <input 
-            placeholder="PISO" 
-            className="bg-gray-50 border border-gray-200 px-6 py-3 text-xs font-bold focus:border-primary outline-none text-secondary"
-            value={formData.floor}
-            onChange={(e) => setFormData({...formData, floor: e.target.value})}
-          />
-          <input 
-            placeholder="PUERTA" 
-            className="bg-gray-50 border border-gray-200 px-6 py-3 text-xs font-bold focus:border-primary outline-none text-secondary"
-            value={formData.door}
-            onChange={(e) => setFormData({...formData, door: e.target.value})}
-          />
-          <input 
-            placeholder="ESC." 
-            className="bg-gray-50 border border-gray-200 px-6 py-3 text-xs font-bold focus:border-primary outline-none text-secondary"
-            value={formData.stair}
-            onChange={(e) => setFormData({...formData, stair: e.target.value})}
-          />
-        </div>
-      </div>
-      {isAuthenticated && (
-          <div className="mt-6 flex items-center gap-3 p-4 bg-primary/5 border border-primary/10 rounded-xl">
-            <input 
-              type="checkbox" 
-              id="save-addr"
-              checked={saveToAccount}
-              onChange={(e) => setSaveToAccount(e.target.checked)}
-              className="w-4 h-4 rounded border-white/10 bg-white/5 text-primary focus:ring-primary/20"
+              maxLength={5}
+              autoComplete="off"
+              className={fieldClass}
+              value={formData.zip}
+              onChange={(e) => setFormData({ ...formData, zip: e.target.value.replace(/\D/g, '') })}
             />
-            <label htmlFor="save-addr" className="text-[10px] font-black uppercase tracking-widest text-secondary cursor-pointer">
-              {hasAddresses 
-                ? 'Guardar esta dirección en mi cuenta para futuros pedidos' 
-                : 'Guardar esta dirección para mis próximos pedidos'}
-            </label>
+            {isLocating && (
+              <Loader2 className="w-4 h-4 animate-spin text-primary absolute right-3 md:right-4 top-1/2 -translate-y-1/2" />
+            )}
           </div>
         )}
+
+        {needsFullAddress && (
+          <>
+            <div className="relative">
+              <select
+                required
+                className={`${fieldClass} appearance-none`}
+                value={formData.province}
+                onChange={(e) => {
+                  setCustomCityMode(false);
+                  onProvinceChange(e.target.value);
+                }}
+              >
+                <option value="" disabled>
+                  PROVINCIA *
+                </option>
+                {SHIPPING_PROVINCES.map((prov) => (
+                  <option key={prov} value={prov}>
+                    {prov}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="relative space-y-1">
+              {showCityTextInput ? (
+                <>
+                  <input
+                    type="text"
+                    placeholder="CIUDAD / LOCALIDAD *"
+                    required
+                    autoFocus={customCityMode}
+                    autoComplete="address-level2"
+                    className={fieldClass}
+                    value={formData.city === 'otra' ? '' : formData.city}
+                    onChange={(e) => onCityChange(e.target.value)}
+                  />
+                  {useCitySelect && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCustomCityMode(false);
+                        onCityChange('');
+                      }}
+                      className="text-[10px] font-bold tracking-wide text-secondary/50 uppercase hover:text-primary transition-colors px-1"
+                    >
+                      Elegir de la lista
+                    </button>
+                  )}
+                </>
+              ) : (
+                <select
+                  required
+                  autoComplete="address-level2"
+                  className={`${fieldClass} appearance-none`}
+                  value={formData.city}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    if (value === 'otra') {
+                      setCustomCityMode(true);
+                      onCityChange('');
+                      return;
+                    }
+                    setCustomCityMode(false);
+                    onCityChange(value);
+                  }}
+                >
+                  <option value="" disabled>
+                    {zipMunicipalities.length > 1 ? 'LOCALIDAD *' : 'CIUDAD *'}
+                  </option>
+                  {citySelectOptions.map((city) => (
+                    <option key={city} value={city}>
+                      {city}
+                    </option>
+                  ))}
+                  <option value="otra">OTRA...</option>
+                </select>
+              )}
+              {zipMunicipalities.length > 1 && !showCityTextInput && (
+                <p className="text-[9px] md:text-[10px] text-secondary/60 font-bold uppercase tracking-wide px-1">
+                  Este CP tiene varias localidades: elige la correcta.
+                </p>
+              )}
+            </div>
+
+            <input
+              placeholder="DIRECCIÓN (CALLE Y NÚMERO) *"
+              required
+              className={`col-span-2 ${fieldClass}`}
+              value={formData.address}
+              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+            />
+
+            <div className="grid grid-cols-3 gap-2 md:gap-4 col-span-2">
+              <input
+                placeholder="PISO"
+                className="bg-gray-50 border border-gray-200 px-2 py-2 md:px-6 md:py-3 text-[10px] md:text-xs font-bold focus:border-primary outline-none text-secondary"
+                value={formData.floor}
+                onChange={(e) => setFormData({ ...formData, floor: e.target.value })}
+              />
+              <input
+                placeholder="PUERTA"
+                className="bg-gray-50 border border-gray-200 px-2 py-2 md:px-6 md:py-3 text-[10px] md:text-xs font-bold focus:border-primary outline-none text-secondary"
+                value={formData.door}
+                onChange={(e) => setFormData({ ...formData, door: e.target.value })}
+              />
+              <input
+                placeholder="ESC."
+                className="bg-gray-50 border border-gray-200 px-2 py-2 md:px-6 md:py-3 text-[10px] md:text-xs font-bold focus:border-primary outline-none text-secondary"
+                value={formData.stair}
+                onChange={(e) => setFormData({ ...formData, stair: e.target.value })}
+              />
+            </div>
+          </>
+        )}
+      </div>
+      {isAuthenticated && needsFullAddress && (
+        <div className="mt-3 md:mt-6 flex items-center gap-3 p-3 md:p-4 bg-primary/5 border border-primary/10 rounded-xl">
+          <input
+            type="checkbox"
+            id="save-addr"
+            checked={saveToAccount}
+            onChange={(e) => setSaveToAccount(e.target.checked)}
+            className="w-4 h-4 rounded border-white/10 bg-white/5 text-primary focus:ring-primary/20"
+          />
+          <label
+            htmlFor="save-addr"
+            className="text-[9px] md:text-[10px] font-black uppercase tracking-widest text-secondary cursor-pointer"
+          >
+            {hasAddresses
+              ? 'Guardar esta dirección en mi cuenta para futuros pedidos'
+              : 'Guardar esta dirección para mis próximos pedidos'}
+          </label>
+        </div>
+      )}
     </section>
   );
 };

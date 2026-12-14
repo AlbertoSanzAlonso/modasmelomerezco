@@ -270,8 +270,11 @@ const CheckoutPage = () => {
               )}
 
               {step === 2 && (
-                <div className="space-y-8 animate-in fade-in duration-300">
-                  {isAuthenticated && user?.addresses && user.addresses.length > 0 && (
+                <div className="space-y-3 md:space-y-8 animate-in fade-in duration-300">
+                  {isAuthenticated &&
+                    user?.addresses &&
+                    user.addresses.length > 0 &&
+                    shippingOption === 'home' && (
                     <CheckoutAddressSelector
                       addresses={user.addresses}
                       selectedAddressId={selectedAddressId}
@@ -281,7 +284,8 @@ const CheckoutPage = () => {
                     />
                   )}
 
-                  {(needsAddressForm || !isAuthenticated) && (
+                  {/* Invitados: formulario según envío. Autenticados: solo si crean dirección a domicilio. */}
+                  {(!isAuthenticated || (shippingOption === 'home' && needsAddressForm)) && (
                     <CheckoutAddressForm
                       formData={formData}
                       setFormData={setFormData}
@@ -294,19 +298,20 @@ const CheckoutPage = () => {
                       setSaveToAccount={setSaveToAccount}
                       hasAddresses={!!user?.addresses?.length}
                       requireGuestContact={!isAuthenticated}
+                      shippingOption={shippingOption}
                     />
                   )}
 
                   {shippingOption === 'nacex_point' && (
                     <>
-                      {!needsAddressForm && isAuthenticated && (
+                      {isAuthenticated && (
                         <div className="relative">
                           <input
                             placeholder="CÓDIGO POSTAL PARA BUSCAR PUNTO *"
                             required
                             maxLength={5}
                             autoComplete="off"
-                            className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
+                            className="w-full bg-gray-50 border border-gray-200 px-3 py-2.5 md:px-6 md:py-4 text-xs md:text-sm font-bold focus:border-primary outline-none text-secondary"
                             value={formData.zip}
                             onChange={(e) =>
                               setFormData({
@@ -325,8 +330,8 @@ const CheckoutPage = () => {
                     </>
                   )}
 
-                  {shippingOption === 'local' && isAuthenticated && !needsAddressForm && (
-                    <p className="text-sm text-secondary/60 leading-relaxed">
+                  {shippingOption === 'local' && isAuthenticated && (
+                    <p className="text-xs md:text-sm text-secondary/60 leading-relaxed">
                       Recogerás el pedido en C/ Sol, 5 · Benalmádena. Pulsa continuar para elegir el pago.
                     </p>
                   )}
@@ -334,16 +339,16 @@ const CheckoutPage = () => {
               )}
 
               {step === 3 && (
-                <div className="space-y-8 animate-in fade-in duration-300">
+                <div className="space-y-3 md:space-y-8 animate-in fade-in duration-300">
                   <PaymentMethodSelector
                     selectedMethod={paymentMethod}
                     onSelect={setPaymentMethod}
                   />
                   {/* Resumen compacto en móvil (el sidebar completo solo en desktop) */}
-                  <div className="lg:hidden rounded-2xl border border-secondary/10 bg-accent-dark p-6 space-y-3">
-                    <div className="flex justify-between text-xs uppercase tracking-widest text-secondary/50">
+                  <div className="lg:hidden rounded-xl md:rounded-2xl border border-secondary/10 bg-accent-dark p-3 md:p-6 space-y-1.5 md:space-y-3">
+                    <div className="flex justify-between text-[10px] md:text-xs uppercase tracking-widest text-secondary/50">
                       <span>Total</span>
-                      <span className="font-black text-secondary text-base tracking-tight normal-case">
+                      <span className="font-black text-secondary text-sm md:text-base tracking-tight normal-case">
                         {formatEur(finalTotal)}
                       </span>
                     </div>
@@ -354,14 +359,14 @@ const CheckoutPage = () => {
                 </div>
               )}
 
-              <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-4 pt-1 md:pt-2">
+              <div className="flex flex-row gap-2 sm:gap-4 pt-1 md:pt-2">
                 {step > 1 ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="lg"
                     onClick={goBack}
-                    className="sm:flex-1 py-3.5 md:py-5 text-sm font-black tracking-widest uppercase"
+                    className="flex-1 py-3 md:py-5 text-xs sm:text-sm font-black tracking-widest uppercase"
                   >
                     <ChevronLeft className="w-4 h-4 mr-1" /> Atrás
                   </Button>
@@ -374,7 +379,7 @@ const CheckoutPage = () => {
                     type="button"
                     size="lg"
                     onClick={goNext}
-                    className="sm:flex-1 py-3.5 md:py-5 text-sm font-black tracking-widest uppercase italic"
+                    className="flex-1 py-3 md:py-5 text-xs sm:text-sm font-black tracking-widest uppercase italic"
                   >
                     Continuar <ChevronRight className="w-4 h-4 ml-1" />
                   </Button>
@@ -383,7 +388,7 @@ const CheckoutPage = () => {
                     type="submit"
                     size="lg"
                     disabled={isSubmitting}
-                    className="sm:flex-1 py-3.5 md:py-5 text-sm font-black tracking-[0.2em] uppercase italic"
+                    className="flex-1 py-3 md:py-5 text-xs sm:text-sm font-black tracking-[0.15em] sm:tracking-[0.2em] uppercase italic"
                   >
                     {isSubmitting ? 'Procesando...' : `Pagar ${formatEur(finalTotal)}`}
                   </Button>

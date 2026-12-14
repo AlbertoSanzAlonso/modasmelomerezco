@@ -302,7 +302,7 @@ const CategoryPage: React.FC = () => {
   );
 
   return (
-    <div className="bg-accent min-h-screen pt-12 pb-32 text-secondary">
+    <div className="bg-accent min-h-screen pt-4 pb-24 md:pt-12 md:pb-32 text-secondary">
       <SeoHelmet
         title={categoryTitle}
         description={categoryDescription}
@@ -327,14 +327,14 @@ const CategoryPage: React.FC = () => {
         }}
       />
       <div className="max-w-[1800px] mx-auto px-6 lg:px-12">
-        <header className="mb-20 text-center">
-          <h1 className="text-[10vw] font-black tracking-tighter uppercase italic mb-6 leading-none">
+        <header className="mb-8 md:mb-20 text-center">
+          <h1 className="text-[9vw] md:text-[10vw] font-black tracking-tighter uppercase italic mb-2 md:mb-6 leading-none">
             {category}
           </h1>
           
           {subcategories && subcategories.length > 0 && (
-            <div className="mt-12">
-              <div className="block md:hidden px-6">
+            <div className="mt-3 md:mt-12">
+              <div className="block md:hidden">
                 <div className="max-w-[280px] mx-auto">
                   <button
                     type="button"
@@ -342,7 +342,7 @@ const CategoryPage: React.FC = () => {
                       setIsMobileMenuOpen(true);
                       setIsMobileLabelMenuOpen(false);
                     }}
-                    className="w-full bg-accent-dark border border-secondary/10 px-6 py-4 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between group hover:border-primary/50 transition-all rounded-xl"
+                    className="w-full bg-accent-dark border border-secondary/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between group hover:border-primary/50 transition-all rounded-xl"
                   >
                     <span className="flex-1 text-center">
                       {selectedSub ? subcategories.find(s => s.id === selectedSub)?.name.toUpperCase() : 'TODAS LAS PIEZAS'}
@@ -373,12 +373,12 @@ const CategoryPage: React.FC = () => {
           )}
 
           {shopLabels && shopLabels.length > 0 && (
-            <div className="mt-10">
-              <p className="text-[9px] font-black uppercase tracking-[0.4em] text-secondary/40 mb-6 text-center">
+            <div className="mt-2.5 md:mt-10">
+              <p className="hidden md:block text-[9px] font-black uppercase tracking-[0.4em] text-secondary/40 mb-6 text-center">
                 Filtrar por etiqueta
               </p>
 
-              <div className="block md:hidden px-6">
+              <div className="block md:hidden">
                 <div className="max-w-[280px] mx-auto">
                   <button
                     type="button"
@@ -386,7 +386,7 @@ const CategoryPage: React.FC = () => {
                       setIsMobileLabelMenuOpen(true);
                       setIsMobileMenuOpen(false);
                     }}
-                    className="w-full bg-accent-dark border border-secondary/10 px-6 py-4 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between rounded-xl"
+                    className="w-full bg-accent-dark border border-secondary/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between rounded-xl"
                   >
                     <span className="flex-1 text-center">
                       {selectedLabel

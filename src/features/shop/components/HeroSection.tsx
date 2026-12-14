@@ -31,7 +31,7 @@ export const HeroSection: React.FC = () => {
   }, []);
 
   return (
-    <section className="relative h-[58dvh] md:h-screen flex items-start md:items-center justify-center overflow-hidden pt-10 md:pt-0">
+    <section className="relative h-[72dvh] md:h-screen flex items-start md:items-center justify-center overflow-hidden pt-10 md:pt-0">
       {/* Solo en home: evita warnings de preload en /admin y resto de rutas */}
       <Helmet>
         <link rel="preload" href="/assets/videos/hero-poster.webp" as="image" type="image/webp" />

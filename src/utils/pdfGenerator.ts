@@ -10,6 +10,7 @@ import {
   getOrderItemOriginalUnit,
   orderHasDiscount,
 } from '@/lib/orderPricing';
+import { isStorePickup } from '@/lib/orderFulfillment';
 import { formatOrderItemColorLabel } from '@/lib/productVariants';
 
 export const generateInvoicePDF = async (order: Order, user: { name?: string; surname?: string } | null): Promise<jsPDF> => {
@@ -63,7 +64,11 @@ export const generateInvoicePDF = async (order: Order, user: { name?: string; su
   
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
-  doc.text('INFORMACIÓN DE ENVÍO:', 20, startY + 45);
+  doc.text(
+    isStorePickup(order) ? 'DIRECCIÓN DE FACTURACIÓN:' : 'INFORMACIÓN DE ENVÍO:',
+    20,
+    startY + 45
+  );
   doc.text(`${user?.name || ''} ${user?.surname || ''}`, 20, startY + 52);
   doc.setFont('helvetica', 'normal');
   doc.text(`${order.shipping_street || ''}`, 20, startY + 57);

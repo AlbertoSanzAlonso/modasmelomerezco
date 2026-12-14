@@ -239,8 +239,14 @@ export function buildAdminNewOrderEmailHtml(
       </div>
 
       <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; margin: 20px 0; font-size: 13px;">
-        <h4 style="margin: 0 0 10px 0; text-transform: uppercase; font-size: 11px; color: #888;">Dirección de envío</h4>
-        ${addressLines || '<p>Sin dirección detallada</p>'}
+        <h4 style="margin: 0 0 10px 0; text-transform: uppercase; font-size: 11px; color: #888;">
+          ${storePickup ? 'Dirección de facturación' : 'Dirección de envío'}
+        </h4>
+        ${
+          storePickup
+            ? `<p style="margin: 4px 0;"><strong>Recogida:</strong> C/ Sol, 5 · Benalmádena</p>${addressLines ? `<div style="margin-top: 10px;">${addressLines}</div>` : ''}`
+            : addressLines || '<p>Sin dirección detallada</p>'
+        }
       </div>
 
       ${

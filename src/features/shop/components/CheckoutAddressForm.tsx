@@ -34,6 +34,13 @@ interface CheckoutAddressFormProps {
 const fieldClass =
   'w-full bg-gray-50 border border-gray-200 px-3 py-2.5 md:px-6 md:py-4 text-xs md:text-sm font-bold focus:border-primary outline-none text-secondary';
 
+/** Chrome suele guardar un único «nombre completo»; lo repartimos en nombre + apellidos. */
+function splitFullName(full: string): { name: string; surname: string } {
+  const parts = full.trim().split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return { name: full.trim(), surname: '' };
+  return { name: parts[0], surname: parts.slice(1).join(' ') };
+}
+
 export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
   formData,
   setFormData,
@@ -50,8 +57,43 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
 }) => {
   const [customCityMode, setCustomCityMode] = useState(false);
 
-  const needsFullAddress = shippingOption === 'home' || shippingOption === 'local';
-  const needsZip = shippingOption === 'home' || shippingOption === 'local' || shippingOption === 'nacex_point';
+  const patchField = (patch: Record<string, string>) => {
+    setFormData((prev: CheckoutAddressFormProps['formData']) => ({ ...prev, ...patch }));
+  };
+
+  /** Autofill: Chrome suele pegar el nombre completo en un solo campo. */
+  const handleNameInput = (raw: string) => {
+    setFormData((prev: CheckoutAddressFormProps['formData']) => {
+      const jumped =
+        raw.trim().includes(' ') &&
+        !prev.surname.trim() &&
+        raw.length - (prev.name?.length ?? 0) > 2;
+      if (jumped) {
+        const { name, surname } = splitFullName(raw);
+        return { ...prev, name, surname };
+      }
+      return { ...prev, name: raw };
+    });
+  };
+
+  const handleSurnameInput = (raw: string) => {
+    setFormData((prev: CheckoutAddressFormProps['formData']) => {
+      // Caso típico: nombre vacío y el completo cae en apellidos
+      if (
+        !prev.name.trim() &&
+        raw.trim().includes(' ') &&
+        raw.trim().split(/\s+/).length >= 2
+      ) {
+        const { name, surname } = splitFullName(raw);
+        return { ...prev, name, surname };
+      }
+      return { ...prev, surname: raw };
+    });
+  };
+
+  const needsFullAddress =
+    shippingOption === 'home' || shippingOption === 'local' || shippingOption === 'nacex_point';
+  const needsZip = needsFullAddress;
 
   const provinceCities =
     formData.province && CITIES_BY_PROVINCE[formData.province]
@@ -79,17 +121,13 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
       !citySelectOptions.includes(formData.city));
 
   const title =
-    shippingOption === 'local'
+    shippingOption === 'local' || shippingOption === 'nacex_point'
       ? requireGuestContact
         ? 'Contacto y dirección de facturación'
         : 'Dirección de facturación'
-      : shippingOption === 'nacex_point'
-        ? requireGuestContact
-          ? 'Contacto y código postal'
-          : 'Código postal'
-        : requireGuestContact
-          ? 'Tus datos de contacto y envío'
-          : 'Dirección de Envío';
+      : requireGuestContact
+        ? 'Tus datos de contacto y envío'
+        : 'Dirección de Envío';
 
   return (
     <section>
@@ -101,55 +139,88 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
           <>
             <input
               type="email"
+              id="checkout-email"
+              name="email"
               placeholder="EMAIL *"
               required
-              autoComplete="email"
+              autoComplete="shipping email"
               className={`col-span-2 ${fieldClass}`}
               value={formData.email || ''}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) => patchField({ email: e.target.value })}
+              onInput={(e) => patchField({ email: (e.target as HTMLInputElement).value })}
             />
             <input
               type="tel"
+              id="checkout-tel"
+              name="tel"
               placeholder="TELÉFONO *"
               required
-              autoComplete="tel"
+              autoComplete="shipping tel"
               className={`col-span-2 ${fieldClass}`}
               value={formData.phone || ''}
-              onChange={(e) => setFormData({ ...formData, phone: e.target.value.replace(/[^\d+\s]/g, '') })}
+              onChange={(e) => patchField({ phone: e.target.value.replace(/[^\d+\s]/g, '') })}
+              onInput={(e) =>
+                patchField({
+                  phone: (e.target as HTMLInputElement).value.replace(/[^\d+\s]/g, ''),
+                })
+              }
             />
           </>
         )}
+        {/*
+          Chrome guarda un solo campo «Name». given-name/family-name a menudo no rellenan nada.
+          Usamos shipping name en Nombre y, si llega el nombre completo, lo partimos.
+        */}
         <input
           type="text"
-          name="given-name"
-          autoComplete="given-name"
+          id="checkout-name"
+          name="name"
+          autoComplete="shipping name"
           placeholder="NOMBRE *"
           required
           className={fieldClass}
           value={formData.name}
-          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+          onChange={(e) => handleNameInput(e.target.value)}
+          onInput={(e) => handleNameInput((e.target as HTMLInputElement).value)}
+          onBlur={(e) => {
+            const raw = e.target.value;
+            setFormData((prev: CheckoutAddressFormProps['formData']) => {
+              if (!raw.trim().includes(' ') || prev.surname.trim()) return prev;
+              const { name, surname } = splitFullName(raw);
+              return { ...prev, name, surname };
+            });
+          }}
         />
         <input
           type="text"
+          id="checkout-surname"
           name="family-name"
-          autoComplete="family-name"
+          autoComplete="shipping family-name"
           placeholder="APELLIDOS *"
           required
           className={fieldClass}
           value={formData.surname}
-          onChange={(e) => setFormData({ ...formData, surname: e.target.value })}
+          onChange={(e) => handleSurnameInput(e.target.value)}
+          onInput={(e) => handleSurnameInput((e.target as HTMLInputElement).value)}
         />
 
         {needsZip && (
           <div className={`${needsFullAddress ? 'col-span-2' : 'col-span-2'} relative`}>
             <input
+              type="text"
+              id="checkout-zip"
+              name="postal-code"
+              inputMode="numeric"
               placeholder="CÓDIGO POSTAL *"
               required
               maxLength={5}
-              autoComplete="off"
+              autoComplete="shipping postal-code"
               className={fieldClass}
               value={formData.zip}
-              onChange={(e) => setFormData({ ...formData, zip: e.target.value.replace(/\D/g, '') })}
+              onChange={(e) => patchField({ zip: e.target.value.replace(/\D/g, '') })}
+              onInput={(e) =>
+                patchField({ zip: (e.target as HTMLInputElement).value.replace(/\D/g, '') })
+              }
             />
             {isLocating && (
               <Loader2 className="w-4 h-4 animate-spin text-primary absolute right-3 md:right-4 top-1/2 -translate-y-1/2" />
@@ -161,7 +232,10 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
           <>
             <div className="relative">
               <select
+                id="checkout-province"
+                name="address-level1"
                 required
+                autoComplete="shipping address-level1"
                 className={`${fieldClass} appearance-none`}
                 value={formData.province}
                 onChange={(e) => {
@@ -185,10 +259,12 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
                 <>
                   <input
                     type="text"
+                    id="checkout-city"
+                    name="address-level2"
                     placeholder="CIUDAD / LOCALIDAD *"
                     required
                     autoFocus={customCityMode}
-                    autoComplete="address-level2"
+                    autoComplete="shipping address-level2"
                     className={fieldClass}
                     value={formData.city === 'otra' ? '' : formData.city}
                     onChange={(e) => onCityChange(e.target.value)}
@@ -208,8 +284,10 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
                 </>
               ) : (
                 <select
+                  id="checkout-city"
+                  name="address-level2"
                   required
-                  autoComplete="address-level2"
+                  autoComplete="shipping address-level2"
                   className={`${fieldClass} appearance-none`}
                   value={formData.city}
                   onChange={(e) => {
@@ -243,33 +321,42 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
 
             <input
               type="text"
+              id="checkout-address"
               name="street-address"
-              autoComplete="street-address"
+              autoComplete="shipping street-address"
               placeholder="DIRECCIÓN (CALLE Y NÚMERO) *"
               required
               className={`col-span-2 ${fieldClass}`}
               value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              onChange={(e) => patchField({ address: e.target.value })}
+              onInput={(e) => patchField({ address: (e.target as HTMLInputElement).value })}
             />
 
             <div className="grid grid-cols-3 gap-2 md:gap-4 col-span-2">
               <input
+                type="text"
+                name="address-line2"
+                autoComplete="shipping address-line2"
                 placeholder="PISO"
                 className="bg-gray-50 border border-gray-200 px-2 py-2 md:px-6 md:py-3 text-[10px] md:text-xs font-bold focus:border-primary outline-none text-secondary"
                 value={formData.floor}
-                onChange={(e) => setFormData({ ...formData, floor: e.target.value })}
+                onChange={(e) => patchField({ floor: e.target.value })}
               />
               <input
+                type="text"
+                autoComplete="off"
                 placeholder="PUERTA"
                 className="bg-gray-50 border border-gray-200 px-2 py-2 md:px-6 md:py-3 text-[10px] md:text-xs font-bold focus:border-primary outline-none text-secondary"
                 value={formData.door}
-                onChange={(e) => setFormData({ ...formData, door: e.target.value })}
+                onChange={(e) => patchField({ door: e.target.value })}
               />
               <input
+                type="text"
+                autoComplete="off"
                 placeholder="ESC."
                 className="bg-gray-50 border border-gray-200 px-2 py-2 md:px-6 md:py-3 text-[10px] md:text-xs font-bold focus:border-primary outline-none text-secondary"
                 value={formData.stair}
-                onChange={(e) => setFormData({ ...formData, stair: e.target.value })}
+                onChange={(e) => patchField({ stair: e.target.value })}
               />
             </div>
           </>

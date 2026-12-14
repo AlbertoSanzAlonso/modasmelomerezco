@@ -66,6 +66,16 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       <p className="text-[10px] font-black uppercase tracking-widest text-primary pt-1">
                         {getCustomerOrderStatusLabel(order)}
                       </p>
+                      {order.shipping_street && (
+                        <div className="pt-3 mt-2 border-t border-(--border-main) space-y-1">
+                          <p className="text-[10px] font-black uppercase tracking-widest text-primary">
+                            Facturación
+                          </p>
+                          <p>{order.shipping_street}</p>
+                          <p>{order.shipping_zip} {order.shipping_city}</p>
+                          <p>{order.shipping_province}</p>
+                        </div>
+                      )}
                     </>
                   ) : (
                     <>

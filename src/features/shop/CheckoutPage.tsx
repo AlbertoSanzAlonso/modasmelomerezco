@@ -70,7 +70,7 @@ const CheckoutPage = () => {
   const needsAddressForm =
     selectedAddressId === 'new' || !user?.addresses?.length;
   const needsBillingOrShippingAddress =
-    shippingOption === 'home' || shippingOption === 'local';
+    shippingOption === 'home' || shippingOption === 'local' || shippingOption === 'nacex_point';
 
   // Si el cliente vacía el carrito en checkout, avisar y volver a la tienda
   useEffect(() => {
@@ -160,11 +160,7 @@ const CheckoutPage = () => {
       }
     }
 
-    const requiresZip =
-      shippingOption === 'nacex_point' ||
-      (needsBillingOrShippingAddress && (needsAddressForm || isAuthenticated));
-
-    if (requiresZip) {
+    if (needsBillingOrShippingAddress && (needsAddressForm || isAuthenticated)) {
       if (!formData.zip?.trim() || formData.zip.replace(/\D/g, '').length !== 5) {
         openModal({
           title: 'Código postal obligatorio',
@@ -173,9 +169,6 @@ const CheckoutPage = () => {
         });
         return false;
       }
-    }
-
-    if (needsBillingOrShippingAddress && (needsAddressForm || isAuthenticated)) {
       if (
         !formData.province?.trim() ||
         !formData.city?.trim() ||
@@ -185,9 +178,9 @@ const CheckoutPage = () => {
         openModal({
           title: 'Dirección incompleta',
           message:
-            shippingOption === 'local'
-              ? 'Completa provincia, ciudad y dirección para la factura.'
-              : 'Completa provincia, ciudad y dirección para el envío a domicilio.',
+            shippingOption === 'home'
+              ? 'Completa provincia, ciudad y dirección para el envío a domicilio.'
+              : 'Completa provincia, ciudad y dirección para la factura.',
           type: 'warning',
         });
         return false;
@@ -269,6 +262,7 @@ const CheckoutPage = () => {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-20">
           <div className="lg:col-span-7 min-w-0">
             <form
+              autoComplete="on"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (step !== 3) {
@@ -309,14 +303,14 @@ const CheckoutPage = () => {
                       isChanging={isChangingAddress}
                       setIsChanging={setIsChangingAddress}
                       title={
-                        shippingOption === 'local'
-                          ? 'Dirección de facturación'
-                          : 'Dirección de Envío'
+                        shippingOption === 'home'
+                          ? 'Dirección de Envío'
+                          : 'Dirección de facturación'
                       }
                     />
                   )}
 
-                  {/* Invitados: formulario según envío. Autenticados: si crean dirección (domicilio o factura en local). */}
+                  {/* Invitados: formulario según envío. Autenticados: si crean dirección (envío o factura). */}
                   {(!isAuthenticated || (needsBillingOrShippingAddress && needsAddressForm)) && (
                     <CheckoutAddressForm
                       formData={formData}
@@ -336,24 +330,9 @@ const CheckoutPage = () => {
 
                   {shippingOption === 'nacex_point' && (
                     <>
-                      {isAuthenticated && (
-                        <div className="relative">
-                          <input
-                            placeholder="CÓDIGO POSTAL PARA BUSCAR PUNTO *"
-                            required
-                            maxLength={5}
-                            autoComplete="off"
-                            className="w-full bg-gray-50 border border-gray-200 px-3 py-2.5 md:px-6 md:py-4 text-xs md:text-sm font-bold focus:border-primary outline-none text-secondary"
-                            value={formData.zip}
-                            onChange={(e) =>
-                              setFormData({
-                                ...formData,
-                                zip: e.target.value.replace(/\D/g, ''),
-                              })
-                            }
-                          />
-                        </div>
-                      )}
+                      <p className="text-xs md:text-sm text-secondary/60 leading-relaxed">
+                        El código postal de la dirección se usa para buscar el punto Nacex. La dirección completa va en la factura.
+                      </p>
                       <NacexPointSelector
                         selectedPoint={selectedPoint}
                         onSelect={setSelectedNacexPoint}

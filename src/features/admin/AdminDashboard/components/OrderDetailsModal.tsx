@@ -202,6 +202,19 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                           ? 'Esperando pago'
                           : 'Pendiente de recogida'}
                     </p>
+                    {order.shipping_street && (
+                      <div className="mt-4 pt-4 border-t border-(--border-main) space-y-1">
+                        <p className="text-[9px] font-black uppercase tracking-widest text-primary mb-2">
+                          Dirección de facturación
+                        </p>
+                        <p className="text-(--text-main) uppercase">{order.shipping_street}</p>
+                        {(order.shipping_floor || order.shipping_door) && (
+                          <p>Piso {order.shipping_floor} {order.shipping_door} {order.shipping_stair && `Esc. ${order.shipping_stair}`}</p>
+                        )}
+                        <p>{order.shipping_zip} {order.shipping_city}</p>
+                        <p>{order.shipping_province}</p>
+                      </div>
+                    )}
                   </>
                 ) : order.shipping_street ? (
                   <>

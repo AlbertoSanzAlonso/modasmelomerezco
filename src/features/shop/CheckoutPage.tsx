@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from "@/components/ui/Button";
@@ -29,6 +29,8 @@ const STORE_PATH = '/categoria/ropa';
 const CheckoutPage = () => {
   const navigate = useNavigate();
   const [step, setStep] = useState(1);
+  /** Evita que el tap de «Continuar» dispare «Pagar» al cambiar de paso (mismo sitio en pantalla). */
+  const [paymentReady, setPaymentReady] = useState(false);
   const {
     items,
     cartTotal,
@@ -118,6 +120,16 @@ const CheckoutPage = () => {
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [step]);
+
+  useEffect(() => {
+    if (step !== 3) {
+      setPaymentReady(false);
+      return;
+    }
+    setPaymentReady(false);
+    const timer = window.setTimeout(() => setPaymentReady(true), 450);
+    return () => window.clearTimeout(timer);
   }, [step]);
 
   const validateStep2 = (): boolean => {
@@ -244,12 +256,13 @@ const CheckoutPage = () => {
           <div className="lg:col-span-7 min-w-0">
             <form
               onSubmit={(e) => {
+                e.preventDefault();
                 if (step !== 3) {
-                  e.preventDefault();
                   goNext();
                   return;
                 }
-                handleSubmit(e);
+                if (!paymentReady || isSubmitting) return;
+                void handleSubmit(e);
               }}
               className="space-y-4 md:space-y-8"
             >
@@ -376,6 +389,7 @@ const CheckoutPage = () => {
 
                 {step < 3 ? (
                   <Button
+                    key="checkout-next"
                     type="button"
                     size="lg"
                     onClick={goNext}
@@ -385,12 +399,21 @@ const CheckoutPage = () => {
                   </Button>
                 ) : (
                   <Button
-                    type="submit"
+                    key="checkout-pay"
+                    type="button"
                     size="lg"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !paymentReady}
+                    onClick={() => {
+                      if (!paymentReady || isSubmitting) return;
+                      void handleSubmit({ preventDefault() {} } as FormEvent);
+                    }}
                     className="flex-1 py-3 md:py-5 text-xs sm:text-sm font-black tracking-[0.15em] sm:tracking-[0.2em] uppercase italic"
                   >
-                    {isSubmitting ? 'Procesando...' : `Pagar ${formatEur(finalTotal)}`}
+                    {isSubmitting
+                      ? 'Procesando...'
+                      : !paymentReady
+                        ? 'Elige método…'
+                        : `Pagar ${formatEur(finalTotal)}`}
                   </Button>
                 )}
               </div>

@@ -69,6 +69,8 @@ const CheckoutPage = () => {
 
   const needsAddressForm =
     selectedAddressId === 'new' || !user?.addresses?.length;
+  const needsBillingOrShippingAddress =
+    shippingOption === 'home' || shippingOption === 'local';
 
   // Si el cliente vacía el carrito en checkout, avisar y volver a la tienda
   useEffect(() => {
@@ -158,26 +160,37 @@ const CheckoutPage = () => {
       }
     }
 
-    if (shippingOption === 'home' || shippingOption === 'nacex_point') {
-      if (needsAddressForm || shippingOption === 'nacex_point') {
-        if (!formData.zip?.trim() || formData.zip.replace(/\D/g, '').length !== 5) {
-          openModal({
-            title: 'Código postal obligatorio',
-            message: 'Indica un código postal válido de 5 dígitos.',
-            type: 'warning',
-          });
-          return false;
-        }
+    const requiresZip =
+      shippingOption === 'nacex_point' ||
+      (needsBillingOrShippingAddress && (needsAddressForm || isAuthenticated));
+
+    if (requiresZip) {
+      if (!formData.zip?.trim() || formData.zip.replace(/\D/g, '').length !== 5) {
+        openModal({
+          title: 'Código postal obligatorio',
+          message: 'Indica un código postal válido de 5 dígitos.',
+          type: 'warning',
+        });
+        return false;
       }
-      if (shippingOption === 'home' && needsAddressForm) {
-        if (!formData.province?.trim() || !formData.city?.trim() || formData.city === 'otra' || !formData.address?.trim()) {
-          openModal({
-            title: 'Dirección incompleta',
-            message: 'Completa provincia, ciudad y dirección para el envío a domicilio.',
-            type: 'warning',
-          });
-          return false;
-        }
+    }
+
+    if (needsBillingOrShippingAddress && (needsAddressForm || isAuthenticated)) {
+      if (
+        !formData.province?.trim() ||
+        !formData.city?.trim() ||
+        formData.city === 'otra' ||
+        !formData.address?.trim()
+      ) {
+        openModal({
+          title: 'Dirección incompleta',
+          message:
+            shippingOption === 'local'
+              ? 'Completa provincia, ciudad y dirección para la factura.'
+              : 'Completa provincia, ciudad y dirección para el envío a domicilio.',
+          type: 'warning',
+        });
+        return false;
       }
     }
 
@@ -288,18 +301,23 @@ const CheckoutPage = () => {
                   {isAuthenticated &&
                     user?.addresses &&
                     user.addresses.length > 0 &&
-                    shippingOption === 'home' && (
+                    needsBillingOrShippingAddress && (
                     <CheckoutAddressSelector
                       addresses={user.addresses}
                       selectedAddressId={selectedAddressId}
                       onSelect={setSelectedAddressId}
                       isChanging={isChangingAddress}
                       setIsChanging={setIsChangingAddress}
+                      title={
+                        shippingOption === 'local'
+                          ? 'Dirección de facturación'
+                          : 'Dirección de Envío'
+                      }
                     />
                   )}
 
-                  {/* Invitados: formulario según envío. Autenticados: solo si crean dirección a domicilio. */}
-                  {(!isAuthenticated || (shippingOption === 'home' && needsAddressForm)) && (
+                  {/* Invitados: formulario según envío. Autenticados: si crean dirección (domicilio o factura en local). */}
+                  {(!isAuthenticated || (needsBillingOrShippingAddress && needsAddressForm)) && (
                     <CheckoutAddressForm
                       formData={formData}
                       setFormData={setFormData}
@@ -344,9 +362,9 @@ const CheckoutPage = () => {
                     </>
                   )}
 
-                  {shippingOption === 'local' && isAuthenticated && (
+                  {shippingOption === 'local' && (
                     <p className="text-xs md:text-sm text-secondary/60 leading-relaxed">
-                      Recogerás el pedido en C/ Sol, 5 · Benalmádena. Pulsa continuar para elegir el pago.
+                      Recogerás el pedido en C/ Sol, 5 · Benalmádena. La dirección anterior se usa para la factura.
                     </p>
                   )}
                 </div>

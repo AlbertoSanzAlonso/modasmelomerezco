@@ -8,6 +8,8 @@ interface CheckoutAddressSelectorProps {
   onSelect: (id: number | 'new') => void;
   isChanging: boolean;
   setIsChanging: (val: boolean) => void;
+  /** Título del bloque (p. ej. facturación en recogida local). */
+  title?: string;
 }
 
 export const CheckoutAddressSelector: React.FC<CheckoutAddressSelectorProps> = ({
@@ -15,7 +17,8 @@ export const CheckoutAddressSelector: React.FC<CheckoutAddressSelectorProps> = (
   selectedAddressId,
   onSelect,
   isChanging,
-  setIsChanging
+  setIsChanging,
+  title = 'Dirección de Envío',
 }) => {
   const selectedAddress = addresses.find(a => a.shipping_address_id === selectedAddressId);
 
@@ -23,7 +26,7 @@ export const CheckoutAddressSelector: React.FC<CheckoutAddressSelectorProps> = (
     <section className="mb-3 md:mb-12">
       <div className="flex justify-between items-end mb-3 md:mb-6">
         <h3 className="text-[10px] md:text-xs font-black tracking-[0.3em] md:tracking-[0.4em] uppercase text-primary">
-          Dirección de Envío
+          {title}
         </h3>
         <button
           type="button"

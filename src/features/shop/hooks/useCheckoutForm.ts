@@ -93,7 +93,10 @@ export const useCheckoutForm = () => {
         return;
       }
 
-      if (isNonPeninsularZip(formData.zip)) {
+      // Recogida local: la dirección es de facturación; se admite extrapeninsular.
+      const enforcePeninsularShipping = shippingOption !== 'local';
+
+      if (enforcePeninsularShipping && isNonPeninsularZip(formData.zip)) {
         setZipMunicipalities([]);
         setFormData((prev) => ({
           ...prev,
@@ -114,7 +117,7 @@ export const useCheckoutForm = () => {
       try {
         const result = await api.locations.getByZip(formData.zip);
         if (result) {
-          if (isNonPeninsularProvince(result.province)) {
+          if (enforcePeninsularShipping && isNonPeninsularProvince(result.province)) {
             setZipMunicipalities([]);
             setFormData((prev) => ({
               ...prev,
@@ -159,7 +162,7 @@ export const useCheckoutForm = () => {
       }
     };
     fetchLocation();
-  }, [formData.zip]);
+  }, [formData.zip, shippingOption]);
 
   // Sync with Auth User
   useEffect(() => {
@@ -263,8 +266,9 @@ export const useCheckoutForm = () => {
       }
     }
 
-    // Envío a domicilio: dirección completa obligatoria (no solo HTML5 required)
-    if (shippingOption === 'home') {
+    // Domicilio o recogida local: dirección completa (envío o facturación)
+    if (shippingOption === 'home' || shippingOption === 'local') {
+      const forBilling = shippingOption === 'local';
       if (!formData.zip?.trim() || formData.zip.replace(/\D/g, '').length !== 5) {
         openModal({
           title: 'Código postal obligatorio',
@@ -274,8 +278,8 @@ export const useCheckoutForm = () => {
         return false;
       }
       if (
-        isNonPeninsularZip(formData.zip) ||
-        isNonPeninsularProvince(formData.province)
+        !forBilling &&
+        (isNonPeninsularZip(formData.zip) || isNonPeninsularProvince(formData.province))
       ) {
         openModal({
           title: 'Envío no disponible',
@@ -288,7 +292,9 @@ export const useCheckoutForm = () => {
       if (!formData.province?.trim()) {
         openModal({
           title: 'Provincia obligatoria',
-          message: 'Selecciona la provincia de envío.',
+          message: forBilling
+            ? 'Selecciona la provincia de facturación.'
+            : 'Selecciona la provincia de envío.',
           type: 'warning',
         });
         return false;
@@ -296,7 +302,9 @@ export const useCheckoutForm = () => {
       if (!formData.city?.trim() || formData.city === 'otra') {
         openModal({
           title: 'Ciudad obligatoria',
-          message: 'Indica la ciudad o localidad de envío.',
+          message: forBilling
+            ? 'Indica la ciudad o localidad de facturación.'
+            : 'Indica la ciudad o localidad de envío.',
           type: 'warning',
         });
         return false;
@@ -304,7 +312,9 @@ export const useCheckoutForm = () => {
       if (!formData.address?.trim()) {
         openModal({
           title: 'Dirección obligatoria',
-          message: 'Indica la calle y el número para el envío a domicilio.',
+          message: forBilling
+            ? 'Indica la calle y el número para la factura.'
+            : 'Indica la calle y el número para el envío a domicilio.',
           type: 'warning',
         });
         return false;

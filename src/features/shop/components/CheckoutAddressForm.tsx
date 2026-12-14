@@ -50,8 +50,8 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
 }) => {
   const [customCityMode, setCustomCityMode] = useState(false);
 
-  const needsFullAddress = shippingOption === 'home';
-  const needsZip = shippingOption === 'home' || shippingOption === 'nacex_point';
+  const needsFullAddress = shippingOption === 'home' || shippingOption === 'local';
+  const needsZip = shippingOption === 'home' || shippingOption === 'local' || shippingOption === 'nacex_point';
 
   const provinceCities =
     formData.province && CITIES_BY_PROVINCE[formData.province]
@@ -81,8 +81,8 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
   const title =
     shippingOption === 'local'
       ? requireGuestContact
-        ? 'Tus datos de contacto'
-        : 'Tus datos'
+        ? 'Contacto y dirección de facturación'
+        : 'Dirección de facturación'
       : shippingOption === 'nacex_point'
         ? requireGuestContact
           ? 'Contacto y código postal'

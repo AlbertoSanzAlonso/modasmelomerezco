@@ -4,7 +4,11 @@ import { useCartStore } from "@/store/useCartStore";
 import { getDiscountedLineTotal } from '@/lib/cartDiscount';
 import { useAuthStore } from "@/store/useAuthStore";
 import { api } from "@/lib/api";
-import { CITIES_BY_PROVINCE } from "@/constants/locations";
+import {
+  CITIES_BY_PROVINCE,
+  isNonPeninsularProvince,
+  isNonPeninsularZip,
+} from "@/constants/locations";
 import {
   fetchRedsysParameters,
   getRedsysCallbackOrigin,
@@ -88,10 +92,44 @@ export const useCheckoutForm = () => {
         setZipMunicipalities([]);
         return;
       }
+
+      if (isNonPeninsularZip(formData.zip)) {
+        setZipMunicipalities([]);
+        setFormData((prev) => ({
+          ...prev,
+          province: '',
+          city: '',
+          location_id: undefined,
+        }));
+        openModal({
+          title: 'Envío no disponible',
+          message:
+            'De momento solo realizamos envíos a la península. Baleares, Canarias, Ceuta y Melilla no están disponibles.',
+          type: 'warning',
+        });
+        return;
+      }
+
       setIsLocating(true);
       try {
         const result = await api.locations.getByZip(formData.zip);
         if (result) {
+          if (isNonPeninsularProvince(result.province)) {
+            setZipMunicipalities([]);
+            setFormData((prev) => ({
+              ...prev,
+              province: '',
+              city: '',
+              location_id: undefined,
+            }));
+            openModal({
+              title: 'Envío no disponible',
+              message:
+                'De momento solo realizamos envíos a la península. Baleares, Canarias, Ceuta y Melilla no están disponibles.',
+              type: 'warning',
+            });
+            return;
+          }
           const municipalities =
             result.municipalities?.length
               ? result.municipalities
@@ -224,6 +262,55 @@ export const useCheckoutForm = () => {
         return false;
       }
     }
+
+    // Envío a domicilio: dirección completa obligatoria (no solo HTML5 required)
+    if (shippingOption === 'home') {
+      if (!formData.zip?.trim() || formData.zip.replace(/\D/g, '').length !== 5) {
+        openModal({
+          title: 'Código postal obligatorio',
+          message: 'Indica un código postal válido de 5 dígitos.',
+          type: 'warning',
+        });
+        return false;
+      }
+      if (
+        isNonPeninsularZip(formData.zip) ||
+        isNonPeninsularProvince(formData.province)
+      ) {
+        openModal({
+          title: 'Envío no disponible',
+          message:
+            'De momento solo realizamos envíos a la península. Baleares, Canarias, Ceuta y Melilla no están disponibles.',
+          type: 'warning',
+        });
+        return false;
+      }
+      if (!formData.province?.trim()) {
+        openModal({
+          title: 'Provincia obligatoria',
+          message: 'Selecciona la provincia de envío.',
+          type: 'warning',
+        });
+        return false;
+      }
+      if (!formData.city?.trim() || formData.city === 'otra') {
+        openModal({
+          title: 'Ciudad obligatoria',
+          message: 'Indica la ciudad o localidad de envío.',
+          type: 'warning',
+        });
+        return false;
+      }
+      if (!formData.address?.trim()) {
+        openModal({
+          title: 'Dirección obligatoria',
+          message: 'Indica la calle y el número para el envío a domicilio.',
+          type: 'warning',
+        });
+        return false;
+      }
+    }
+
     return true;
   };
 

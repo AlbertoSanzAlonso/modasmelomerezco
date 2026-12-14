@@ -1,6 +1,35 @@
+/** Provincias sin envío (islas + Ceuta/Melilla). */
+export const NON_PENINSULAR_PROVINCES = [
+  'Baleares',
+  'Las Palmas',
+  'Santa Cruz de Tenerife',
+  'Ceuta',
+  'Melilla',
+] as const;
+
+/** Prefijos CP fuera de península. */
+export const NON_PENINSULAR_ZIP_PREFIXES = new Set(['07', '35', '38', '51', '52']);
+
+export const isNonPeninsularProvince = (province?: string | null): boolean => {
+  if (!province?.trim()) return false;
+  const n = province.trim().toLowerCase();
+  return NON_PENINSULAR_PROVINCES.some((p) => p.toLowerCase() === n);
+};
+
+export const isNonPeninsularZip = (zip?: string | null): boolean => {
+  if (!zip || zip.length < 2) return false;
+  return NON_PENINSULAR_ZIP_PREFIXES.has(zip.replace(/\D/g, '').slice(0, 2));
+};
+
+/** Listado completo (referencia / detección). */
 export const PROVINCES = [
   "Álava", "Albacete", "Alicante", "Almería", "Asturias", "Ávila", "Badajoz", "Baleares", "Barcelona", "Burgos", "Cáceres", "Cádiz", "Cantabria", "Castellón", "Ciudad Real", "Córdoba", "Cuenca", "Gerona", "Granada", "Guadalajara", "Guipúzcoa", "Huelva", "Huesca", "Jaén", "La Coruña", "La Rioja", "Las Palmas", "León", "Lérida", "Lugo", "Madrid", "Málaga", "Murcia", "Navarra", "Orense", "Palencia", "Pontevedra", "Salamanca", "Santa Cruz de Tenerife", "Segovia", "Sevilla", "Soria", "Tarragona", "Teruel", "Toledo", "Valencia", "Valladolid", "Vizcaya", "Zamora", "Zaragoza"
 ].sort();
+
+/** Provincias disponibles para envío (solo península). */
+export const SHIPPING_PROVINCES = PROVINCES.filter(
+  (p) => !isNonPeninsularProvince(p),
+);
 
 export const CITIES_BY_PROVINCE: Record<string, string[]> = {
   "Álava": ["Vitoria-Gasteiz", "Llodio", "Amurrio"],

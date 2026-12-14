@@ -6,7 +6,11 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useCartStore } from "@/store/useCartStore";
 import { api } from "@/lib/api";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { CITIES_BY_PROVINCE } from "@/constants/locations";
+import {
+  CITIES_BY_PROVINCE,
+  isNonPeninsularProvince,
+  isNonPeninsularZip,
+} from "@/constants/locations";
 
 // Sub-components
 import { SignupPersonalForm } from './components/SignupPersonalForm';
@@ -41,10 +45,40 @@ export const SignupPage: React.FC = () => {
   useEffect(() => {
     const fetchLocation = async () => {
       if (address.zip.length === 5) {
+        if (isNonPeninsularZip(address.zip)) {
+          setAddress((prev) => ({
+            ...prev,
+            city: '',
+            province: '',
+            location_id: undefined,
+          }));
+          useCartStore.getState().openModal({
+            title: 'Envío no disponible',
+            message:
+              'De momento solo realizamos envíos a la península. Baleares, Canarias, Ceuta y Melilla no están disponibles.',
+            type: 'warning',
+          });
+          return;
+        }
         setIsLocating(true);
         try {
           const result = await api.locations.getByZip(address.zip);
           if (result) {
+            if (isNonPeninsularProvince(result.province)) {
+              setAddress((prev) => ({
+                ...prev,
+                city: '',
+                province: '',
+                location_id: undefined,
+              }));
+              useCartStore.getState().openModal({
+                title: 'Envío no disponible',
+                message:
+                  'De momento solo realizamos envíos a la península. Baleares, Canarias, Ceuta y Melilla no están disponibles.',
+                type: 'warning',
+              });
+              return;
+            }
             setAddress(prev => ({
               ...prev,
               city: result.city,

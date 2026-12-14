@@ -24,16 +24,22 @@ const CategoryPage: React.FC = () => {
   const labelQuery = searchParams.get('label');
 
   // Fuente única de verdad: query params (evita carrera selected* vs URL)
-  const selectedSub = parseIdParam(subQuery);
+  // `sub` puede ser id numérico o slug de nombre (p. ej. ?sub=bolsos)
+  const selectedSubFromId = parseIdParam(subQuery);
   const selectedLabel = parseIdParam(labelQuery);
-  const filterKey = `${selectedSub ?? 'null'}-${selectedLabel ?? 'null'}`;
+  const subSlug =
+    selectedSubFromId == null && subQuery?.trim()
+      ? subQuery.trim().toLowerCase()
+      : null;
+  // Clave de sesión estable aunque `sub` sea slug (antes de resolver id)
+  const urlFilterKey = `${subQuery ?? 'null'}-${selectedLabel ?? 'null'}`;
 
   const wasRestored = React.useRef(false);
-  const lastFilterKey = React.useRef(`${category}-${filterKey}`);
+  const lastFilterKey = React.useRef(`${category}-${urlFilterKey}`);
   const allProductsLengthRef = React.useRef(0);
 
   const [page, setPage] = useState(() => {
-    const savedPage = sessionStorage.getItem(`page-${category}-${filterKey}`);
+    const savedPage = sessionStorage.getItem(`page-${category}-${urlFilterKey}`);
     return savedPage ? parseInt(savedPage, 10) : 1;
   });
 
@@ -42,6 +48,29 @@ const CategoryPage: React.FC = () => {
   const [isMobileLabelMenuOpen, setIsMobileLabelMenuOpen] = useState(false);
 
   allProductsLengthRef.current = allProducts.length;
+
+  const pageSize = 12;
+
+  const { data: categoryData } = useQuery({
+    queryKey: ['category-info', category],
+    queryFn: () => api.categories.getByName(category!),
+    enabled: !!category
+  });
+
+  const categoryId = categoryData?.id;
+
+  const { data: subcategories } = useQuery<Subcategory[]>({
+    queryKey: ['subcategories', categoryId],
+    queryFn: () => api.categories.getSubcategories(categoryId!),
+    enabled: !!categoryId
+  });
+
+  const selectedSub =
+    selectedSubFromId ??
+    (subSlug
+      ? subcategories?.find((s) => s.name.trim().toLowerCase() === subSlug)?.id ?? null
+      : null);
+  const filterKey = urlFilterKey;
 
   const applyFilters = (subId: number | null, labelId: number | null) => {
     if (subId === selectedSub && labelId === selectedLabel) return;
@@ -87,22 +116,6 @@ const CategoryPage: React.FC = () => {
     setIsMobileLabelMenuOpen(false);
   };
 
-  const pageSize = 12;
-
-  const { data: categoryData } = useQuery({
-    queryKey: ['category-info', category],
-    queryFn: () => api.categories.getByName(category!),
-    enabled: !!category
-  });
-
-  const categoryId = categoryData?.id;
-
-  const { data: subcategories } = useQuery<Subcategory[]>({
-    queryKey: ['subcategories', categoryId],
-    queryFn: () => api.categories.getSubcategories(categoryId!),
-    enabled: !!categoryId
-  });
-
   const { data: shopLabels } = useQuery<Label[]>({
     queryKey: ['labels'],
     queryFn: () => api.labels.getAll(),
@@ -128,7 +141,9 @@ const CategoryPage: React.FC = () => {
         selectedLabel != null ? [selectedLabel] : undefined
       );
     },
-    enabled: category?.toLowerCase() === 'todas' || !!categoryId,
+    enabled:
+      (category?.toLowerCase() === 'todas' || !!categoryId) &&
+      (!subSlug || subcategories !== undefined),
     staleTime: 1000 * 60 * 5,
   });
 

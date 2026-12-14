@@ -3,6 +3,7 @@ import { Truck, ShieldCheck } from 'lucide-react';
 import type { CartItem } from '@/types';
 import { getCartItemKey, formatOrderItemDetails } from '@/lib/productVariants';
 import { getDiscountedLineTotal } from '@/lib/cartDiscount';
+import { formatEur } from '@/lib/productOffer';
 import { useCartStore } from '@/store/useCartStore';
 import { CartDiscountField } from '@/components/shop/CartDiscountField';
 import { toDisplayImageUrl } from '@/lib/mediaUrl';
@@ -40,16 +41,16 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
               </div>
               <div className="flex-1 flex flex-col justify-center text-secondary">
                 <p className="text-[10px] font-black uppercase tracking-tight">{item.name}</p>
-                <p className="text-[9px] text-secondary/40 uppercase tracking-widest mt-1">{formatOrderItemDetails(item.selectedVariant.size, item.selectedVariant.color)} • Cantidad {item.quantity}</p>
+                <p className="text-[9px] text-secondary/40 uppercase tracking-widest mt-1">{formatOrderItemDetails(item.selectedVariant.size, item.selectedVariant.color, item.name)} • Cantidad {item.quantity}</p>
               </div>
               <p className="text-xs font-bold self-center text-secondary">
                 {line.hasDiscount ? (
                   <>
-                    <span className="text-secondary/40 line-through text-[10px] mr-1">{line.original.toFixed(2)}€</span>
-                    {line.discounted.toFixed(2)}€
+                    <span className="text-secondary/40 line-through text-[10px] mr-1">{formatEur(line.original)}</span>
+                    {formatEur(line.discounted)}
                   </>
                 ) : (
-                  <>{line.discounted.toFixed(2)}€</>
+                  <>{formatEur(line.discounted)}</>
                 )}
               </p>
             </div>
@@ -64,27 +65,27 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
         <div className="space-y-4 border-t border-secondary/5 pt-6">
           <div className="flex justify-between text-xs text-secondary/40 uppercase tracking-widest">
             <span>Subtotal</span>
-            <span>{cartSubtotal.toFixed(2)}€</span>
+            <span>{formatEur(cartSubtotal)}</span>
           </div>
           {discountAmount > 0 && (
             <div className="flex justify-between text-xs text-primary uppercase tracking-widest">
               <span>Descuento</span>
-              <span>−{discountAmount.toFixed(2)}€</span>
+              <span>−{formatEur(discountAmount)}</span>
             </div>
           )}
           <div className="flex justify-between text-xs text-secondary/40 uppercase tracking-widest">
             <span>Envío</span>
             <span className={shippingCost === 0 ? "text-primary font-bold" : "text-secondary font-bold"}>
-              {shippingCost === 0 ? 'Gratis' : `${shippingCost.toFixed(2)}€`}
+              {shippingCost === 0 ? 'Gratis' : formatEur(shippingCost)}
             </span>
           </div>
           <div className="flex justify-between text-lg font-black uppercase tracking-tighter pt-4 border-t border-secondary/10 text-secondary">
             <span>Total</span>
-            <span>{finalTotal.toFixed(2)}€</span>
+            <span>{formatEur(finalTotal)}</span>
           </div>
           {discountAmount > 0 && (
             <p className="text-[9px] text-secondary/40 text-right">
-              Productos: {cartTotal.toFixed(2)}€ + envío
+              Productos: {formatEur(cartTotal)} + envío
             </p>
           )}
         </div>

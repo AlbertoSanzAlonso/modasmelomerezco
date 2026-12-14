@@ -4,7 +4,11 @@ import { useAuthStore } from "@/store/useAuthStore";
 import { useCartStore } from "@/store/useCartStore";
 import { api } from "@/lib/api";
 import type { Address } from '@/types';
-import { CITIES_BY_PROVINCE } from "@/constants/locations";
+import {
+  CITIES_BY_PROVINCE,
+  isNonPeninsularProvince,
+  isNonPeninsularZip,
+} from "@/constants/locations";
 
 // Sub-components
 import { ProfileForm } from './components/ProfileForm';
@@ -52,10 +56,40 @@ export const ProfilePage: React.FC = () => {
   useEffect(() => {
     const fetchLocation = async () => {
       if (addressForm.zip && addressForm.zip.length === 5) {
+        if (isNonPeninsularZip(addressForm.zip)) {
+          setAddressForm((prev) => ({
+            ...prev,
+            city: '',
+            province: '',
+            location_id: undefined,
+          }));
+          openModal({
+            title: 'Envío no disponible',
+            message:
+              'De momento solo realizamos envíos a la península. Baleares, Canarias, Ceuta y Melilla no están disponibles.',
+            type: 'warning',
+          });
+          return;
+        }
         setIsLocating(true);
         try {
           const result = await api.locations.getByZip(addressForm.zip);
           if (result) {
+            if (isNonPeninsularProvince(result.province)) {
+              setAddressForm((prev) => ({
+                ...prev,
+                city: '',
+                province: '',
+                location_id: undefined,
+              }));
+              openModal({
+                title: 'Envío no disponible',
+                message:
+                  'De momento solo realizamos envíos a la península. Baleares, Canarias, Ceuta y Melilla no están disponibles.',
+                type: 'warning',
+              });
+              return;
+            }
             setAddressForm(prev => ({
               ...prev,
               city: result.city,
@@ -134,6 +168,20 @@ export const ProfilePage: React.FC = () => {
   const handleAddressSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
+
+    if (
+      isNonPeninsularZip(addressForm.zip) ||
+      isNonPeninsularProvince(addressForm.province)
+    ) {
+      openModal({
+        title: 'Envío no disponible',
+        message:
+          'De momento solo realizamos envíos a la península. Baleares, Canarias, Ceuta y Melilla no están disponibles.',
+        type: 'warning',
+      });
+      return;
+    }
+
     setIsLoading(true);
 
     const newAddress: Address = {

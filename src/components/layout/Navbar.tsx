@@ -74,12 +74,6 @@ export const Navbar: FC<NavbarProps> = ({ setIsCartOpen, isMenuOpen, setIsMenuOp
               <Link to="/categoria/complementos" className="text-[10px] font-bold tracking-[0.3em] uppercase text-secondary hover:text-primary transition-colors whitespace-nowrap">Complementos</Link>
               <Link to="/categoria/calzado" className="text-[10px] font-bold tracking-[0.3em] uppercase text-secondary hover:text-primary transition-colors whitespace-nowrap">Calzado</Link>
               <Link to="/#novedades" className="text-[10px] font-bold tracking-[0.3em] uppercase text-secondary hover:text-primary transition-colors whitespace-nowrap">Novedades</Link>
-              <Link
-                to="/#rebajas"
-                className="text-[10px] font-black tracking-[0.3em] uppercase text-primary transition-all duration-300 hover:tracking-[0.4em] hover:opacity-80 whitespace-nowrap"
-              >
-                Rebajas
-              </Link>
             </div>
             <div className="shrink-0">
               <Link to="/" className="group flex flex-col items-center leading-none">
@@ -171,22 +165,15 @@ export const Navbar: FC<NavbarProps> = ({ setIsCartOpen, isMenuOpen, setIsMenuOp
                   { to: "/categoria/complementos", label: "Complementos" },
                   { to: "/categoria/calzado", label: "Calzado" },
                   { to: "/#novedades", label: "Novedades" },
-                  { to: "/#rebajas", label: "Rebajas", accent: true },
                 ].map((item) => (
                   <div key={item.label}>
                     <Link 
                       to={item.to} 
                       onClick={(e) => { item.onClick?.(e); setIsMenuOpen(false); }}
-                      className={`text-2xl tracking-[0.25em] uppercase transition-all inline-block group ${
-                        item.accent
-                          ? 'font-black text-primary hover:tracking-[0.35em] hover:opacity-80'
-                          : 'font-light text-secondary hover:text-primary'
-                      }`}
+                      className="text-2xl font-light tracking-[0.25em] uppercase text-secondary transition-all inline-block group hover:text-primary"
                     >
                       {item.label}
-                      {!item.accent && (
-                        <div className="h-px w-0 group-hover:w-full bg-primary transition-all duration-300" />
-                      )}
+                      <div className="h-px w-0 group-hover:w-full bg-primary transition-all duration-300" />
                     </Link>
                   </div>
                 ))}

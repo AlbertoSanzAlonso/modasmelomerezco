@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useCartStore } from "@/store/useCartStore";
 import { getCartItemKey, formatOrderItemDetails, getProductUrlWithVariant } from '@/lib/productVariants';
 import { getDiscountedLineTotal } from '@/lib/cartDiscount';
+import { formatEur } from '@/lib/productOffer';
 import { CartDiscountField } from '@/components/shop/CartDiscountField';
 import { Button } from "@/components/ui/Button";
 import { toDisplayImageUrl } from '@/lib/mediaUrl';
@@ -24,6 +25,10 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
     appliedDiscount,
   } = useCartStore();
 
+  const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0);
+  const articlesLabel =
+    totalUnits === 1 ? '1 artículo' : `${totalUnits} artículos`;
+
   if (!isOpen) return null;
 
   return (
@@ -43,7 +48,7 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
                 <ShoppingBag className="w-5 h-5 text-primary" />
                 <h2 className="text-lg font-bold tracking-tight uppercase">Tu Carrito</h2>
                 <span className="text-[10px] bg-secondary/5 px-2 py-1 rounded-full text-secondary/40">
-                  {items.length} artículos
+                  {articlesLabel}
                 </span>
               </div>
               <button type="button" aria-label="Cerrar carrito" onClick={onClose} className="p-2 hover:bg-secondary/5 rounded-full transition-colors">
@@ -64,6 +69,8 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
                 items.map((item) => {
                   const cartItemId = getCartItemKey(item.product_id, item.selectedVariant);
                   const line = getDiscountedLineTotal(item, appliedDiscount);
+                  const maxStock = Math.max(0, item.selectedVariant.stock ?? 0);
+                  const atMaxStock = maxStock > 0 && item.quantity >= maxStock;
                   return (
                     <div key={cartItemId} className="flex gap-6 group">
                       <Link
@@ -88,7 +95,11 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
                             </button>
                           </div>
                           <p className="text-[10px] text-gray-500 uppercase tracking-widest mb-4">
-                            {formatOrderItemDetails(item.selectedVariant.size, item.selectedVariant.color)}
+                            {formatOrderItemDetails(
+                              item.selectedVariant.size,
+                              item.selectedVariant.color,
+                              item.name,
+                            )}
                           </p>
                         </div>
                         <div className="flex justify-between items-end">
@@ -105,8 +116,9 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
                             <button 
                               type="button"
                               aria-label="Aumentar cantidad"
+                              disabled={atMaxStock}
                               onClick={() => updateQuantity(cartItemId, item.quantity + 1)}
-                              className="p-1 hover:bg-secondary/5 text-secondary/60"
+                              className={`p-1 text-secondary/60 ${atMaxStock ? 'opacity-30 cursor-not-allowed' : 'hover:bg-secondary/5'}`}
                             >
                               <Plus className="w-3 h-3" />
                             </button>
@@ -115,12 +127,12 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
                             {line.hasDiscount ? (
                               <>
                                 <span className="text-secondary/40 line-through text-xs mr-1">
-                                  {line.original.toFixed(2)}€
+                                  {formatEur(line.original)}
                                 </span>
-                                {line.discounted.toFixed(2)}€
+                                {formatEur(line.discounted)}
                               </>
                             ) : (
-                              <>{line.discounted.toFixed(2)}€</>
+                              <>{formatEur(line.discounted)}</>
                             )}
                           </p>
                         </div>
@@ -139,17 +151,17 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
                     <>
                       <div className="flex justify-between text-xs text-secondary/40 uppercase tracking-widest">
                         <span>Subtotal</span>
-                        <span>{subtotal.toFixed(2)}€</span>
+                        <span>{formatEur(subtotal)}</span>
                       </div>
                       <div className="flex justify-between text-xs text-primary uppercase tracking-widest">
                         <span>Descuento</span>
-                        <span>−{discountAmount.toFixed(2)}€</span>
+                        <span>−{formatEur(discountAmount)}</span>
                       </div>
                     </>
                   )}
                   <div className="flex justify-between items-center">
                     <p className="text-secondary/40 text-xs uppercase tracking-widest">Total Estimado</p>
-                    <p className="text-2xl font-bold">{total.toFixed(2)}€</p>
+                    <p className="text-2xl font-bold">{formatEur(total)}</p>
                   </div>
                 </div>
                 <Link to="/checkout" onClick={onClose}>

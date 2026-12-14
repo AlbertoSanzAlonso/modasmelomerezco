@@ -1,7 +1,7 @@
 import React from 'react';
 import { Save, Loader2 } from 'lucide-react';
 import type { Address } from '@/types';
-import { PROVINCES, CITIES_BY_PROVINCE } from "@/constants/locations";
+import { SHIPPING_PROVINCES, CITIES_BY_PROVINCE } from "@/constants/locations";
 
 interface AddressFormProps {
   formData: Partial<Address>;
@@ -62,7 +62,7 @@ export const AddressForm: React.FC<AddressFormProps> = ({
             className="w-full bg-(--bg-main) border border-(--border-main) rounded-xl px-4 py-3 text-sm font-bold focus:border-primary/50 outline-none appearance-none cursor-pointer text-(--text-main)"
           >
             <option value="" disabled>Selecciona provincia</option>
-            {PROVINCES.map(prov => (
+            {SHIPPING_PROVINCES.map(prov => (
               <option key={prov} value={prov}>{prov}</option>
             ))}
           </select>

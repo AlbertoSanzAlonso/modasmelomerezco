@@ -37,10 +37,18 @@ export function ColorSwatch({ color, className, title }: ColorSwatchProps) {
     );
   }
 
+  const rawHex = color.hex?.trim();
+  const hex =
+    rawHex && /^#?[0-9a-fA-F]{3,8}$/.test(rawHex)
+      ? rawHex.startsWith('#')
+        ? rawHex
+        : `#${rawHex}`
+      : null;
+
   return (
     <span
       className={cn('block shrink-0 border border-black/10 shadow-inner', className)}
-      style={{ backgroundColor: color.hex || '#C4B8A8' }}
+      style={{ backgroundColor: hex || '#C4B8A8' }}
       title={label}
       role="img"
       aria-label={label}

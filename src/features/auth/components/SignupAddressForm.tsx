@@ -1,6 +1,6 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
-import { PROVINCES, CITIES_BY_PROVINCE } from "@/constants/locations";
+import { SHIPPING_PROVINCES, CITIES_BY_PROVINCE } from "@/constants/locations";
 
 interface SignupAddressFormProps {
   address: {
@@ -54,7 +54,7 @@ export const SignupAddressForm: React.FC<SignupAddressFormProps> = ({
             className="block w-full px-4 py-4 bg-(--bg-card) border border-(--border-main) rounded-2xl text-(--text-main) focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary/50 transition-all font-medium appearance-none"
           >
             <option value="" disabled>Provincia</option>
-            {PROVINCES.map(p => (
+            {SHIPPING_PROVINCES.map(p => (
               <option key={p} value={p}>{p}</option>
             ))}
           </select>

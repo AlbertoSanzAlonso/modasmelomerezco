@@ -309,18 +309,25 @@ export function formatVariantLabel(
 }
 
 /** Color visible en pedidos/factura (null = mostrar "-"). */
-export function formatOrderItemColorLabel(color?: string | null): string | null {
+export function formatOrderItemColorLabel(
+  color?: string | null,
+  productName?: string | null,
+): string | null {
   if (!color?.trim() || color === 'Único') return null;
   const c = color.trim();
   if (LEGACY_DEFAULT_COLORS.has(c.toLowerCase())) return null;
-  return c;
+  return getColorDisplayName(c, productName);
 }
 
-export function formatOrderItemDetails(size?: string, color?: string | null): string {
+export function formatOrderItemDetails(
+  size?: string,
+  color?: string | null,
+  productName?: string | null,
+): string {
   const sizeLabel = normalizeSize(size);
   if (!sizeLabel) return '';
-  const colorLabel = formatOrderItemColorLabel(color);
-  const colorPart = colorLabel ? ` • ${colorLabel}` : '';
+  const colorLabel = formatOrderItemColorLabel(color, productName);
+  const colorPart = colorLabel ? ` • Color: ${colorLabel}` : '';
   return `Talla: ${sizeLabel}${colorPart}`;
 }
 
@@ -386,12 +393,16 @@ export function getColorDisplayName(
   productName?: string | null
 ): string {
   if (!storedName?.trim()) return storedName;
-  if (!productName?.trim()) return storedName;
-  const slug = slugifyProductKey(productName);
-  const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const re = new RegExp(`_(?:\\d+_)?${escaped}$`, 'i');
-  const display = storedName.replace(re, '').trim();
-  return display || storedName;
+  if (productName?.trim()) {
+    const slug = slugifyProductKey(productName);
+    const escaped = slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp(`_(?:\\d+_)?${escaped}$`, 'i');
+    const display = storedName.replace(re, '').trim();
+    return display || storedName;
+  }
+  // Sin nombre de producto: quitar sufijo tipo _body-sensacion / _2_vestido-lino
+  const fallback = storedName.replace(/_(?:\d+_)?[a-z0-9]+(?:-[a-z0-9]+)+$/i, '').trim();
+  return fallback || storedName;
 }
 
 /** true si el color es propio del artículo (no genérico del catálogo). */

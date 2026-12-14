@@ -52,11 +52,19 @@ const ProductPage = () => {
     };
   }, []);
 
-  const handleSizeSelect = (size: string, variants = product?.variants) => {
+  const handleSizeSelect = (size: string, variants = product?.variants, colors: Color[] = product?.colors || []) => {
     setSelectedSize(size);
-    if (selectedColorId != null && variants) {
-      const stillAvailable = hasStockForColor(variants, size, selectedColorId);
-      if (!stillAvailable) setSelectedColorId(null);
+    if (!variants) return;
+
+    const stillAvailable =
+      selectedColorId != null && hasStockForColor(variants, size, selectedColorId);
+    if (stillAvailable) return;
+
+    const inStockColors = colors.filter((c) => hasStockForColor(variants, size, Number(c.id)));
+    if (inStockColors.length === 1) {
+      setSelectedColorId(Number(inStockColors[0].id));
+    } else {
+      setSelectedColorId(null);
     }
   };
 
@@ -189,9 +197,8 @@ const ProductPage = () => {
     const implicitSize = getOneSizeForProduct(product.variants);
     const sizeParam = searchParams.get('talla')?.trim();
     const colorParam = searchParams.get('color')?.trim();
-    if (!sizeParam && !colorParam && !implicitSize) return;
-
     const sizes = getUniqueSizes(product.variants);
+    const colors = product.colors || [];
 
     let nextSize = implicitSize ?? '';
     let nextColorId: number | null = null;
@@ -208,6 +215,18 @@ const ProductPage = () => {
         nextColorId = colorId;
       }
     }
+
+    // Un solo color con stock → preseleccionar (salvo que la URL ya fije otro válido)
+    if (nextColorId == null && sizeForColor && hasColorVariants(product.variants)) {
+      const inStockColors = colors.filter((c) =>
+        hasStockForColor(product.variants, sizeForColor, Number(c.id)),
+      );
+      if (inStockColors.length === 1) {
+        nextColorId = Number(inStockColors[0].id);
+      }
+    }
+
+    if (!sizeParam && !colorParam && !implicitSize && nextColorId == null) return;
 
     if (nextSize) setSelectedSize(nextSize);
     if (nextColorId != null) setSelectedColorId(nextColorId);
@@ -694,7 +713,17 @@ const ProductPage = () => {
               {requiresColor && (
                 <div>
                   <div className="mb-4 lg:mb-2.5">
-                    <h4 className="text-[10px] font-black tracking-[0.3em] uppercase">Color</h4>
+                    <h4 className="text-[10px] font-black tracking-[0.3em] uppercase">
+                      Color
+                      {selectedColorId != null && (
+                        <span className="ml-2 font-bold tracking-[0.15em] text-secondary/50 normal-case">
+                          · {getColorDisplayName(
+                            catalogColors.find((c) => Number(c.id) === selectedColorId)?.name || '',
+                            product.name,
+                          )}
+                        </span>
+                      )}
+                    </h4>
                   </div>
                   <div className="flex flex-wrap gap-4 lg:gap-3">
                     {catalogColors.map((c: Color) => {
@@ -702,9 +731,8 @@ const ProductPage = () => {
                       const colorOutOfStock =
                         !!sizeForSelection &&
                         !hasStockForColor(product.variants, sizeForSelection, c.id);
-                      const colorDisabled = oneSizeOnly
-                        ? colorOutOfStock
-                        : !selectedSize || colorOutOfStock;
+                      const waitingForSize = !oneSizeOnly && !selectedSize;
+                      const colorDisabled = waitingForSize || colorOutOfStock;
                       return (
                       <button
                         key={c.id}
@@ -712,7 +740,8 @@ const ProductPage = () => {
                         disabled={colorDisabled}
                         onClick={() => !colorDisabled && handleColorSelect(Number(c.id), colorLabel)}
                         className={`relative group shrink-0 ${colorDisabled ? 'opacity-40 cursor-not-allowed' : ''}`}
-                        title={colorLabel}
+                        title={colorOutOfStock ? `${colorLabel} — Agotado` : colorLabel}
+                        aria-label={colorOutOfStock ? `${colorLabel}, agotado` : colorLabel}
                       >
                         <ColorSwatch
                           color={{ ...c, name: colorLabel }}
@@ -722,14 +751,21 @@ const ProductPage = () => {
                               : 'outline-transparent group-hover:outline-secondary/40'
                           } ${colorDisabled ? '' : 'group-hover:scale-105'}`}
                         />
-                        {/* Tooltip */}
-                        <span className={`pointer-events-none absolute bottom-full left-1/2 z-10 mb-2 -translate-x-1/2 rounded-lg bg-secondary px-3 py-1.5 text-[9px] font-bold tracking-wider text-white uppercase whitespace-nowrap shadow-lg transition-opacity duration-200
+                        {colorOutOfStock && (
+                          <span className="pointer-events-none absolute inset-0 flex items-center justify-center rounded-full bg-white/70">
+                            <span className="rounded bg-secondary px-1 py-0.5 text-[7px] font-black tracking-wider text-white uppercase leading-none">
+                              Agotado
+                            </span>
+                          </span>
+                        )}
+                        {/* Tooltip debajo para no tapar el título «Color» */}
+                        <span className={`pointer-events-none absolute top-full left-1/2 z-10 mt-2 -translate-x-1/2 rounded-lg bg-secondary px-3 py-1.5 text-[9px] font-bold tracking-wider text-white uppercase whitespace-nowrap shadow-lg transition-opacity duration-200
                           ${(isTouchDevice && activeMobileColorTooltip === colorLabel) 
                             ? 'opacity-100' 
                             : 'opacity-0 group-hover:opacity-100'
                           }`}
                         >
-                          {colorLabel}
+                          {colorOutOfStock ? `${colorLabel} · Agotado` : colorLabel}
                         </span>
                       </button>
                     );

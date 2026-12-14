@@ -1,6 +1,6 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
-import { PROVINCES, CITIES_BY_PROVINCE } from "@/constants/locations";
+import { SHIPPING_PROVINCES, CITIES_BY_PROVINCE } from "@/constants/locations";
 
 interface CheckoutAddressFormProps {
   formData: {
@@ -99,7 +99,7 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
         />
         <div className="col-span-2 relative">
           <input 
-            placeholder="CÓDIGO POSTAL" 
+            placeholder="CÓDIGO POSTAL *" 
             required
             maxLength={5}
             autoComplete="off"
@@ -117,8 +117,8 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
             value={formData.province}
             onChange={(e) => onProvinceChange(e.target.value)}
           >
-            <option value="" disabled>PROVINCIA</option>
-            {PROVINCES.map(prov => (
+            <option value="" disabled>PROVINCIA *</option>
+            {SHIPPING_PROVINCES.map(prov => (
               <option key={prov} value={prov}>{prov}</option>
             ))}
           </select>
@@ -134,7 +134,7 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
               onChange={(e) => onCityChange(e.target.value)}
             >
               <option value="" disabled>
-                {zipMunicipalities.length > 1 ? 'LOCALIDAD' : 'CIUDAD'}
+                {zipMunicipalities.length > 1 ? 'LOCALIDAD *' : 'CIUDAD *'}
               </option>
               {citySelectOptions.map((city) => (
                 <option key={city} value={city}>
@@ -148,7 +148,7 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
           ) : (
             <input
               type="text"
-              placeholder="CIUDAD / LOCALIDAD"
+              placeholder="CIUDAD / LOCALIDAD *"
               required
               autoComplete="address-level2"
               className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
@@ -164,7 +164,7 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
         </div>
 
         <input 
-          placeholder="DIRECCIÓN (CALLE Y NÚMERO)" 
+          placeholder="DIRECCIÓN (CALLE Y NÚMERO) *" 
           required
           className="col-span-2 bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
           value={formData.address}

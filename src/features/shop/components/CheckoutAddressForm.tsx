@@ -120,6 +120,9 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
           </>
         )}
         <input
+          type="text"
+          name="given-name"
+          autoComplete="given-name"
           placeholder="NOMBRE *"
           required
           className={fieldClass}
@@ -127,6 +130,9 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
           onChange={(e) => setFormData({ ...formData, name: e.target.value })}
         />
         <input
+          type="text"
+          name="family-name"
+          autoComplete="family-name"
           placeholder="APELLIDOS *"
           required
           className={fieldClass}
@@ -236,6 +242,9 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
             </div>
 
             <input
+              type="text"
+              name="street-address"
+              autoComplete="street-address"
               placeholder="DIRECCIÓN (CALLE Y NÚMERO) *"
               required
               className={`col-span-2 ${fieldClass}`}

@@ -34,7 +34,9 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({
         <div className="space-y-2">
           <label className="text-[10px] text-gray-500 font-black uppercase tracking-widest px-1">Nombre</label>
           <input 
-            type="text" 
+            type="text"
+            name="given-name"
+            autoComplete="given-name"
             value={profileData.name}
             onChange={(e) => setProfileData({...profileData, name: e.target.value})}
             className="w-full bg-(--bg-main) border border-(--border-main) rounded-xl px-4 py-3 text-sm font-bold focus:border-primary/50 outline-none text-(--text-main)"
@@ -43,7 +45,9 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({
         <div className="space-y-2">
           <label className="text-[10px] text-gray-500 font-black uppercase tracking-widest px-1">Apellidos</label>
           <input 
-            type="text" 
+            type="text"
+            name="family-name"
+            autoComplete="family-name"
             value={profileData.surname}
             onChange={(e) => setProfileData({...profileData, surname: e.target.value})}
             className="w-full bg-(--bg-main) border border-(--border-main) rounded-xl px-4 py-3 text-sm font-bold focus:border-primary/50 outline-none text-(--text-main)"
@@ -51,12 +55,14 @@ export const ProfileForm: React.FC<ProfileFormProps> = ({
         </div>
         <div className="space-y-2">
           <label className="text-[10px] text-gray-500 font-black uppercase tracking-widest px-1">Email</label>
-          <input type="text" value={user?.email} disabled className="w-full bg-(--bg-main) border border-(--border-main) rounded-xl px-4 py-3 text-sm font-bold opacity-60 text-(--text-main)" />
+          <input type="email" name="email" autoComplete="email" value={user?.email} disabled className="w-full bg-(--bg-main) border border-(--border-main) rounded-xl px-4 py-3 text-sm font-bold opacity-60 text-(--text-main)" />
         </div>
         <div className="space-y-2">
           <label className="text-[10px] text-gray-500 font-black uppercase tracking-widest px-1">Teléfono</label>
           <input 
-            type="tel" 
+            type="tel"
+            name="tel"
+            autoComplete="tel"
             value={profileData.phone}
             onChange={(e) => setProfileData({...profileData, phone: e.target.value})}
             className="w-full bg-(--bg-main) border border-(--border-main) rounded-xl px-4 py-3 text-sm font-bold focus:border-primary/50 outline-none text-(--text-main)"

@@ -15,6 +15,8 @@ interface CheckoutSummaryProps {
   cartTotal: number;
   shippingCost: number;
   finalTotal: number;
+  /** Si false, el código se introduce en el paso de pago (evita duplicar en desktop). */
+  showDiscountField?: boolean;
 }
 
 export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
@@ -23,7 +25,8 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
   discountAmount,
   cartTotal,
   shippingCost,
-  finalTotal
+  finalTotal,
+  showDiscountField = true,
 }) => {
   const appliedDiscount = useCartStore((s) => s.appliedDiscount);
 
@@ -58,9 +61,11 @@ export const CheckoutSummary: React.FC<CheckoutSummaryProps> = ({
           })}
         </div>
 
-        <div className="mb-6 pb-6 border-b border-secondary/5">
-          <CartDiscountField compact />
-        </div>
+        {showDiscountField && (
+          <div className="mb-6 pb-6 border-b border-secondary/5">
+            <CartDiscountField compact />
+          </div>
+        )}
         
         <div className="space-y-4 border-t border-secondary/5 pt-6">
           <div className="flex justify-between text-xs text-secondary/40 uppercase tracking-widest">

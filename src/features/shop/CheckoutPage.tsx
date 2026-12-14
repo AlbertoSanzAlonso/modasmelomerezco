@@ -17,6 +17,7 @@ import { CheckoutAddressSelector } from './components/checkout/CheckoutAddressSe
 import { CheckoutSuccessModal } from './components/checkout/CheckoutSuccessModal';
 import { CheckoutLoginPrompt } from './components/checkout/CheckoutLoginPrompt';
 import { NacexPointSelector } from './components/NacexPointSelector';
+import { CartDiscountField } from '@/components/shop/CartDiscountField';
 
 const STEPS = [
   { id: 1, label: 'Envío' },
@@ -357,17 +358,29 @@ const CheckoutPage = () => {
                     selectedMethod={paymentMethod}
                     onSelect={setPaymentMethod}
                   />
-                  {/* Resumen compacto en móvil (el sidebar completo solo en desktop) */}
-                  <div className="lg:hidden rounded-xl md:rounded-2xl border border-secondary/10 bg-accent-dark p-3 md:p-6 space-y-1.5 md:space-y-3">
-                    <div className="flex justify-between text-[10px] md:text-xs uppercase tracking-widest text-secondary/50">
-                      <span>Total</span>
-                      <span className="font-black text-secondary text-sm md:text-base tracking-tight normal-case">
-                        {formatEur(finalTotal)}
-                      </span>
+                  {/* Código de descuento: visible en el paso de pago (en móvil no hay sidebar) */}
+                  <div className="rounded-xl md:rounded-2xl border border-secondary/10 bg-accent-dark p-3 md:p-6 space-y-3 md:space-y-4">
+                    <h3 className="text-[10px] md:text-xs font-black tracking-[0.3em] uppercase text-secondary/50">
+                      Código de descuento
+                    </h3>
+                    <CartDiscountField compact />
+                    <div className="lg:hidden space-y-1.5 pt-2 border-t border-secondary/5">
+                      {discountAmount > 0 && (
+                        <div className="flex justify-between text-[10px] uppercase tracking-widest text-primary">
+                          <span>Descuento</span>
+                          <span>−{formatEur(discountAmount)}</span>
+                        </div>
+                      )}
+                      <div className="flex justify-between text-[10px] md:text-xs uppercase tracking-widest text-secondary/50">
+                        <span>Total</span>
+                        <span className="font-black text-secondary text-sm md:text-base tracking-tight normal-case">
+                          {formatEur(finalTotal)}
+                        </span>
+                      </div>
+                      <p className="text-[9px] text-secondary/40 uppercase tracking-widest">
+                        Envío: {shippingCost === 0 ? 'Gratis' : formatEur(shippingCost)}
+                      </p>
                     </div>
-                    <p className="text-[9px] text-secondary/40 uppercase tracking-widest">
-                      Envío: {shippingCost === 0 ? 'Gratis' : formatEur(shippingCost)}
-                    </p>
                   </div>
                 </div>
               )}
@@ -428,6 +441,7 @@ const CheckoutPage = () => {
               cartTotal={cartTotal}
               shippingCost={shippingCost}
               finalTotal={finalTotal}
+              showDiscountField={step !== 3}
             />
           </div>
         </div>

@@ -30,6 +30,8 @@ export const SignupPersonalForm: React.FC<SignupPersonalFormProps> = ({
           </div>
           <input
             type="text"
+            name="given-name"
+            autoComplete="given-name"
             required
             value={formData.name}
             onChange={(e) => setFormData('name', e.target.value)}
@@ -41,6 +43,8 @@ export const SignupPersonalForm: React.FC<SignupPersonalFormProps> = ({
         <div className="relative group">
           <input
             type="text"
+            name="family-name"
+            autoComplete="family-name"
             required
             value={formData.surname}
             onChange={(e) => setFormData('surname', e.target.value)}
@@ -56,6 +60,8 @@ export const SignupPersonalForm: React.FC<SignupPersonalFormProps> = ({
         </div>
         <input
           type="email"
+          name="email"
+          autoComplete="email"
           required
           value={formData.email}
           onChange={(e) => setFormData('email', e.target.value)}
@@ -70,6 +76,8 @@ export const SignupPersonalForm: React.FC<SignupPersonalFormProps> = ({
         </div>
         <input
           type={showPassword ? 'text' : 'password'}
+          name="new-password"
+          autoComplete="new-password"
           required
           value={formData.password}
           onChange={(e) => setFormData('password', e.target.value)}
@@ -92,6 +100,8 @@ export const SignupPersonalForm: React.FC<SignupPersonalFormProps> = ({
         </div>
         <input
           type={showPassword ? 'text' : 'password'}
+          name="new-password-confirm"
+          autoComplete="new-password"
           required
           value={formData.repeatPassword}
           onChange={(e) => setFormData('repeatPassword', e.target.value)}
@@ -114,6 +124,8 @@ export const SignupPersonalForm: React.FC<SignupPersonalFormProps> = ({
         </div>
         <input
           type="tel"
+          name="tel"
+          autoComplete="tel"
           required
           value={formData.phone}
           onChange={(e) => setFormData('phone', e.target.value)}

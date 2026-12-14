@@ -28,7 +28,7 @@ const OffersPage: React.FC = () => {
           <span className="text-primary font-black tracking-[0.4em] uppercase text-xs mb-4 block">
             Precio especial
           </span>
-          <h1 className="text-4xl md:text-6xl font-black tracking-tighter uppercase italic mb-4 leading-none">
+          <h1 className="text-4xl md:text-5xl font-black tracking-tighter uppercase italic mb-4 leading-none">
             Rebajas
           </h1>
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-secondary/50">

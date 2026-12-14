@@ -57,7 +57,7 @@ const SearchPage: React.FC = () => {
 
       <div className="max-w-[1800px] mx-auto px-6 lg:px-12">
         <header className="mb-16 text-center">
-          <h1 className="text-4xl md:text-6xl font-black tracking-tighter uppercase italic mb-4 leading-none">
+          <h1 className="text-4xl md:text-5xl font-black tracking-tighter uppercase italic mb-4 leading-none">
             Buscar
           </h1>
           {query ? (

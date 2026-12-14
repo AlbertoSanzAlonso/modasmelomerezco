@@ -137,18 +137,19 @@ const CategoryPage: React.FC = () => {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileLabelMenuOpen, setIsMobileLabelMenuOpen] = useState(false);
-  /** Franja fija visible al haber pasado el header in-flow */
+  /** Franja fija solo cuando el header in-flow está totalmente oculto */
   const [isPastHeader, setIsPastHeader] = useState(false);
   /** Panel de filtros abierto en overlay (solo con franja fija) */
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
-  const headerSentinelRef = useRef<HTMLDivElement>(null);
+  const mobileHeaderBlockRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = headerSentinelRef.current;
+    const el = mobileHeaderBlockRef.current;
     if (!el) return;
 
     const io = new IntersectionObserver(
       ([entry]) => {
+        // threshold 0: past solo cuando no queda ningún píxel visible bajo el navbar
         const past = !entry.isIntersecting;
         setIsPastHeader(past);
         if (!past) setIsOverlayOpen(false);
@@ -412,7 +413,7 @@ const CategoryPage: React.FC = () => {
 
       {/* Desktop */}
       <header className="hidden md:block max-w-[1800px] mx-auto px-6 lg:px-12 mb-20 text-center">
-        <h1 className="text-[10vw] font-black tracking-tighter uppercase italic mb-6 leading-none">
+        <h1 className="text-5xl lg:text-6xl font-black tracking-tighter uppercase italic mb-6 leading-none">
           {category}
         </h1>
 
@@ -466,12 +467,9 @@ const CategoryPage: React.FC = () => {
         )}
       </header>
 
-      {/* Móvil: header en el flujo (no empuja al volver). Franja fija solo al pasar. */}
-      <div className="md:hidden">
-        <div ref={headerSentinelRef} className="h-px w-full" aria-hidden />
-        <div className="max-w-[1800px] mx-auto px-6 pt-3 pb-4 text-center">
-          {mobileFiltersBody}
-        </div>
+      {/* Móvil: header en el flujo. Franja fija solo cuando este bloque ya no se ve. */}
+      <div ref={mobileHeaderBlockRef} className="md:hidden max-w-[1800px] mx-auto px-6 pt-3 pb-4 text-center">
+        {mobileFiltersBody}
       </div>
 
       {isPastHeader && (

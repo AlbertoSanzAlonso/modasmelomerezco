@@ -1,5 +1,5 @@
 
-import React, { useLayoutEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -306,28 +306,6 @@ const CategoryPage: React.FC = () => {
     `Descubre ${categoryTitle.toLowerCase()} en Modas Me lo Merezco. Moda para mujer con envío gratuito desde 50 €.`,
   );
 
-  const stickyHeaderRef = useRef<HTMLElement>(null);
-  const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0);
-
-  useLayoutEffect(() => {
-    const el = stickyHeaderRef.current;
-    if (!el) return;
-
-    const syncHeight = () => setStickyHeaderHeight(el.offsetHeight);
-    syncHeight();
-
-    const ro = new ResizeObserver(syncHeight);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [
-    category,
-    subcategories?.length,
-    shopLabels?.length,
-    selectedSub,
-    selectedLabel,
-    isHeaderCollapsed,
-  ]);
-
   return (
     <div className="bg-accent min-h-screen pb-24 md:pt-12 md:pb-32 text-secondary">
       <SeoHelmet
@@ -354,19 +332,16 @@ const CategoryPage: React.FC = () => {
         }}
       />
 
-      {/* Móvil: título + filtros fijos bajo el navbar; solo la rejilla hace scroll */}
-      <header
-        ref={stickyHeaderRef}
-        className="fixed top-20 inset-x-0 z-40 bg-accent/80 backdrop-blur-md border-b border-secondary/3 md:static md:z-auto md:bg-transparent md:backdrop-blur-none md:border-0"
-      >
-        {/* —— Móvil: plegable —— */}
-        <div className="md:hidden relative max-w-[1800px] mx-auto px-6">
+      {/* Móvil: franja fija; al desplegar se superpone sin empujar la rejilla */}
+      <header className="fixed top-20 inset-x-0 z-40 md:static md:z-auto">
+        {/* —— Móvil: barra + panel overlay —— */}
+        <div className="md:hidden relative h-8 bg-accent/80 backdrop-blur-md border-b border-secondary/3">
           <button
             type="button"
             onClick={() => setIsHeaderCollapsed((v) => !v)}
             aria-expanded={!isHeaderCollapsed}
             aria-label={isHeaderCollapsed ? 'Mostrar filtros' : 'Ocultar filtros'}
-            className="absolute right-3 top-1.5 z-10 p-1.5 rounded-full text-secondary/30 hover:text-secondary/55 active:scale-95 transition-colors"
+            className="absolute right-3 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-full text-secondary/30 hover:text-secondary/55 active:scale-95 transition-colors"
           >
             <ChevronDown
               className={`w-3.5 h-3.5 transition-transform duration-300 ease-out ${
@@ -383,9 +358,9 @@ const CategoryPage: React.FC = () => {
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                className="overflow-hidden"
+                className="absolute inset-x-0 top-0 z-10 overflow-hidden bg-accent/80 backdrop-blur-md border-b border-secondary/3"
               >
-                <div className="pt-3 pb-3 pr-8 text-center">
+                <div className="max-w-[1800px] mx-auto px-6 pt-3 pb-3 pr-10 text-center">
                   <h1 className="text-[9vw] font-black tracking-tighter uppercase italic mb-2 leading-none">
                     {category}
                   </h1>
@@ -437,8 +412,6 @@ const CategoryPage: React.FC = () => {
               </motion.div>
             )}
           </AnimatePresence>
-
-          {isHeaderCollapsed && <div className="h-8" aria-hidden />}
         </div>
 
         {/* —— Desktop: siempre visible —— */}
@@ -498,8 +471,8 @@ const CategoryPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Espacio que ocupa el header fijo en móvil */}
-      <div className="md:hidden" style={{ height: stickyHeaderHeight }} aria-hidden />
+      {/* Solo reserva la franja de la flecha; el panel desplegado se superpone */}
+      <div className="md:hidden h-8" aria-hidden />
 
       <div className="max-w-[1800px] mx-auto px-6 lg:px-12 pt-4 md:pt-0">
         <MobileFilterSheet

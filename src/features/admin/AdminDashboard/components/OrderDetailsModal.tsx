@@ -188,7 +188,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
 
             <div className="space-y-6">
               <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">
-                {storePickup ? 'Recogida en tienda' : 'Dirección de Envío'}
+                {storePickup
+                  ? 'Recogida en tienda'
+                  : order.carrier?.toLowerCase().includes('nacex')
+                    ? 'Dirección de facturación'
+                    : 'Dirección de Envío'}
               </h4>
               <div className="bg-(--bg-card) p-6 border border-(--border-main) rounded-2xl text-xs text-gray-500 font-bold leading-relaxed space-y-1">
                 {storePickup ? (

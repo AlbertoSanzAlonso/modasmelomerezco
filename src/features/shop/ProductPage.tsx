@@ -597,7 +597,9 @@ const ProductPage = () => {
                   alt={product.name}
                   draggable={false}
                   className={`relative z-[1] h-full w-full select-none ${
-                    galleryLayout.isLandscape ? 'object-contain' : 'object-cover object-top'
+                    galleryLayout.isLandscape
+                      ? 'object-contain'
+                      : 'object-cover object-center lg:object-top'
                   } ${soldOut ? 'grayscale-[0.25]' : ''}`}
                   loading="eager"
                   fetchPriority="high"

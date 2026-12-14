@@ -366,8 +366,53 @@ const ProductPage = () => {
       ? 'https://schema.org/InStock'
       : 'https://schema.org/OutOfStock';
 
+  const handleAddToCart = () => {
+    if (!oneSizeOnly && !selectedSize) {
+      openModal({
+        title: 'Selecciona tu talla',
+        message: 'Por favor, elige una talla antes de añadir el artículo a la cesta.',
+        type: 'warning',
+      });
+      return;
+    }
+    if (requiresColor && selectedColorId == null) {
+      openModal({
+        title: 'Selecciona tu color',
+        message: 'Por favor, elige un color antes de añadir el artículo a la cesta.',
+        type: 'warning',
+      });
+      return;
+    }
+    const cartSize = sizeForSelection ?? selectedSize;
+    const variant = findVariant(product.variants, cartSize, {
+      colorId: requiresColor ? selectedColorId! : undefined,
+    });
+    if (!variant || variant.stock <= 0) {
+      openModal({
+        title: 'Sin stock',
+        message: 'Esta combinación de talla y color no está disponible.',
+        type: 'warning',
+      });
+      return;
+    }
+    const cartItemId = getCartItemKey(product.product_id, variant);
+    const inCart = cartItems.find(
+      (i) => getCartItemKey(i.product_id, i.selectedVariant) === cartItemId,
+    );
+    if (inCart && inCart.quantity >= variant.stock) {
+      setStockLimitNotice(true);
+      return;
+    }
+    const added = addItem(product, variant);
+    if (!added) {
+      setStockLimitNotice(true);
+      return;
+    }
+    setStockLimitNotice(false);
+  };
+
   return (
-    <div className="bg-accent min-h-screen pt-3 pb-24 text-secondary lg:pt-10 lg:pb-16">
+    <div className="bg-accent min-h-screen pt-6 pb-24 text-secondary lg:pt-10 lg:pb-16">
       <SeoHelmet
         title={product.name}
         description={productDescription}
@@ -515,8 +560,8 @@ const ProductPage = () => {
             <div 
               className={`relative w-full cursor-pointer overflow-hidden bg-white touch-pan-y ${
                 galleryLayout.isLandscape
-                  ? 'h-[min(32dvh,220px)] lg:h-auto lg:max-w-full'
-                  : 'h-[min(38dvh,300px)] lg:h-auto lg:aspect-3/4 lg:max-w-[min(100%,440px)]'
+                  ? 'h-[min(38dvh,260px)] lg:h-auto lg:max-w-full'
+                  : 'h-[min(48dvh,380px)] lg:h-auto lg:aspect-3/4 lg:max-w-[min(100%,440px)]'
               }`}
               style={
                 // En desktop horizontal: respetar proporción. En móvil la altura ya está limitada.
@@ -614,6 +659,23 @@ const ProductPage = () => {
                   </span>
                 </div>
               )}
+
+              {/* Favorito: en móvil, esquina superior de la imagen */}
+              <button
+                type="button"
+                aria-label={isFavorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void toggleFavorite();
+                }}
+                className={`lg:hidden absolute top-3 right-3 z-30 rounded-full p-2.5 transition-all ${
+                  isFavorite
+                    ? 'bg-primary text-white shadow-lg shadow-primary/30'
+                    : 'bg-black/45 text-white hover:bg-black/60'
+                }`}
+              >
+                <Heart className={`h-5 w-5 ${isFavorite ? 'fill-current' : ''}`} />
+              </button>
               
               {galleryLayout.ready && (
                 <div className="absolute bottom-4 right-4 w-1/6 max-w-[120px] pointer-events-none opacity-60 select-none z-10">
@@ -651,22 +713,36 @@ const ProductPage = () => {
           {/* Right: Info */}
           <div className="flex flex-col justify-center lg:col-span-7 lg:justify-start">
             <div className="mb-3 border-b border-secondary/5 pb-3 lg:mb-5 lg:pb-5">
-              <span className="mb-1 block text-[10px] font-black tracking-[0.3em] text-primary uppercase lg:mb-2 lg:text-xs lg:tracking-[0.4em]">{product.category}</span>
-              <h1 className="mb-1.5 text-xl leading-none font-black tracking-tighter uppercase italic sm:text-2xl lg:mb-3 lg:text-4xl xl:text-5xl">{product.name}</h1>
-              {onOffer && (
-                <span className="mb-1.5 inline-block bg-primary text-white text-[9px] font-bold px-2.5 py-0.5 uppercase tracking-widest italic lg:mb-3 lg:text-[10px] lg:px-3 lg:py-1">
-                  Rebajas
-                </span>
-              )}
-              <div className="flex flex-wrap items-baseline gap-2 lg:gap-3">
-                {compareAt != null && (
-                  <p className="text-base font-light text-secondary/40 line-through lg:text-lg">
-                    {formatEur(compareAt)}
-                  </p>
+              <div className="flex items-end gap-3">
+                <div className="min-w-0 flex-1">
+                  <span className="mb-1 block text-[10px] font-black tracking-[0.3em] text-primary uppercase lg:mb-2 lg:text-xs lg:tracking-[0.4em]">{product.category}</span>
+                  <h1 className="mb-1.5 text-xl leading-none font-black tracking-tighter uppercase italic sm:text-2xl lg:mb-3 lg:text-4xl xl:text-5xl">{product.name}</h1>
+                  {onOffer && (
+                    <span className="mb-1.5 inline-block bg-primary text-white text-[9px] font-bold px-2.5 py-0.5 uppercase tracking-widest italic lg:mb-3 lg:text-[10px] lg:px-3 lg:py-1">
+                      Rebajas
+                    </span>
+                  )}
+                  <div className="flex flex-wrap items-baseline gap-2 lg:gap-3">
+                    {compareAt != null && (
+                      <p className="text-base font-light text-secondary/40 line-through lg:text-lg">
+                        {formatEur(compareAt)}
+                      </p>
+                    )}
+                    <p className="text-xl font-light text-secondary lg:text-2xl">
+                      {formatEur(product.price)}
+                    </p>
+                  </div>
+                </div>
+                {/* Móvil: CTA alineado con nombre/precio */}
+                {!soldOut && (
+                  <Button
+                    size="lg"
+                    className="lg:hidden shrink-0 self-end bg-primary px-3.5 py-3 text-[11px] font-black tracking-wider text-white uppercase italic shadow-xl shadow-primary/20 hover:bg-primary-dark"
+                    onClick={handleAddToCart}
+                  >
+                    <ShoppingBag className="mr-1.5 h-4 w-4" /> Cesta
+                  </Button>
                 )}
-                <p className="text-xl font-light text-secondary lg:text-2xl">
-                  {formatEur(product.price)}
-                </p>
               </div>
             </div>
 
@@ -802,59 +878,18 @@ const ProductPage = () => {
               )}
 
               <div className="space-y-1.5 lg:space-y-2">
-              <div className="flex gap-2 lg:gap-3">
+              {/* Desktop: CTA + favorito; en móvil el CTA va con nombre/precio y el corazón en la imagen */}
+              <div className="hidden gap-3 lg:flex">
                 <Button 
                   size="lg" 
                   className="flex-1 bg-primary py-3.5 text-sm font-black tracking-widest text-white uppercase italic shadow-xl shadow-primary/20 hover:bg-primary-dark"
-                  onClick={() => {
-                    if (!oneSizeOnly && !selectedSize) {
-                      openModal({
-                        title: 'Selecciona tu talla',
-                        message: 'Por favor, elige una talla antes de añadir el artículo a la cesta.',
-                        type: 'warning'
-                      });
-                      return;
-                    }
-                    if (requiresColor && selectedColorId == null) {
-                      openModal({
-                        title: 'Selecciona tu color',
-                        message: 'Por favor, elige un color antes de añadir el artículo a la cesta.',
-                        type: 'warning'
-                      });
-                      return;
-                    }
-                    const cartSize = sizeForSelection ?? selectedSize;
-                    const variant = findVariant(product.variants, cartSize, {
-                      colorId: requiresColor ? selectedColorId! : undefined,
-                    });
-                    if (!variant || variant.stock <= 0) {
-                      openModal({
-                        title: 'Sin stock',
-                        message: 'Esta combinación de talla y color no está disponible.',
-                        type: 'warning'
-                      });
-                      return;
-                    }
-                    const cartItemId = getCartItemKey(product.product_id, variant);
-                    const inCart = cartItems.find(
-                      (i) => getCartItemKey(i.product_id, i.selectedVariant) === cartItemId,
-                    );
-                    if (inCart && inCart.quantity >= variant.stock) {
-                      setStockLimitNotice(true);
-                      return;
-                    }
-                    const added = addItem(product, variant);
-                    if (!added) {
-                      setStockLimitNotice(true);
-                      return;
-                    }
-                    setStockLimitNotice(false);
-                  }}
+                  onClick={handleAddToCart}
                 >
-                  <ShoppingBag className="mr-2 h-4 w-4 lg:h-5 lg:w-5" /> Añadir a la Cesta
+                  <ShoppingBag className="mr-2 h-5 w-5" /> Añadir a la Cesta
                 </Button>
                 <button 
-                  onClick={toggleFavorite}
+                  type="button"
+                  onClick={() => void toggleFavorite()}
                   className={`rounded-xl border border-secondary/10 p-3.5 transition-all group ${isFavorite ? 'border-primary bg-primary text-white shadow-lg shadow-primary/20' : 'hover:bg-secondary hover:text-white'}`}
                 >
                   <Heart className={`h-5 w-5 ${isFavorite ? 'fill-current' : 'group-hover:fill-current'}`} />

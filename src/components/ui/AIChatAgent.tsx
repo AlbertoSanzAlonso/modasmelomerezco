@@ -196,12 +196,13 @@ export const AIChatAgent = () => {
     return null;
   }
 
-  // En checkout el botón Continuar/Pagar queda abajo a la derecha: subir el FAB para no taparlo
+  // En checkout Continuar/Pagar ocupa abajo-derecha (compacto a 1 pantalla): FAB a la izquierda
   const isCheckoutFlow =
     pathname.startsWith('/checkout') ||
     pathname.startsWith('/pagar') ||
-    pathname.startsWith('/confirmacion');
-  const fabCorner = isCheckoutFlow ? 'bottom-28 right-6' : 'bottom-6 right-6';
+    pathname.startsWith('/pedido-confirmado');
+  const fabCorner = isCheckoutFlow ? 'bottom-6 left-6' : 'bottom-6 right-6';
+  const panelOrigin = isCheckoutFlow ? 'origin-bottom-left' : 'origin-bottom-right';
 
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -596,7 +597,7 @@ Para dudas de stock, que contacte por WhatsApp (685 011 494). NUNCA escribas enl
         <div
           role="dialog"
           aria-label="Asistente virtual MeloMe AI"
-          className={`fixed bg-white shadow-2xl overflow-hidden transition-all duration-300 transform origin-bottom-right flex flex-col border border-primary/10 ${
+          className={`fixed bg-white shadow-2xl overflow-hidden transition-all duration-300 transform ${panelOrigin} flex flex-col border border-primary/10 ${
             isExpanded
               ? 'top-24 left-3 right-3 bottom-3 sm:left-4 sm:right-4 sm:bottom-4 z-[80] rounded-2xl w-auto h-auto max-h-none'
               : `${fabCorner} z-50 w-[90vw] sm:w-[380px] rounded-3xl`

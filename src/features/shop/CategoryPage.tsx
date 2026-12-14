@@ -1,8 +1,9 @@
 
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { api } from "@/lib/api";
 import { ProductCard } from "@/components/shop/ProductCard";
@@ -15,6 +16,92 @@ function parseIdParam(value: string | null): number | null {
   if (!value) return null;
   const n = Number.parseInt(value, 10);
   return Number.isInteger(n) && n > 0 ? n : null;
+}
+
+type FilterOption = {
+  id: number | null;
+  label: string;
+  selected: boolean;
+  onSelect: () => void;
+};
+
+function MobileFilterSheet({
+  open,
+  title,
+  options,
+  onClose,
+}: {
+  open: boolean;
+  title: string;
+  options: FilterOption[];
+  onClose: () => void;
+}) {
+  if (typeof document === 'undefined') return null;
+
+  return createPortal(
+    <AnimatePresence>
+      {open && (
+        <div className="md:hidden" key={title}>
+          <motion.div
+            key={`${title}-backdrop`}
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.2 }}
+            onClick={onClose}
+            className="fixed inset-0 z-[200] bg-black/50 backdrop-blur-sm"
+            aria-hidden
+          />
+          <motion.div
+            key={`${title}-sheet`}
+            role="dialog"
+            aria-modal="true"
+            aria-label={title}
+            initial={{ y: '100%' }}
+            animate={{ y: 0 }}
+            exit={{ y: '100%' }}
+            transition={{ type: 'spring', damping: 28, stiffness: 320 }}
+            className="fixed inset-x-0 bottom-0 z-[201] max-h-[75vh] bg-white rounded-t-3xl shadow-2xl flex flex-col pointer-events-auto"
+          >
+            <div className="flex justify-center pt-3 pb-1 shrink-0">
+              <div className="w-10 h-1 rounded-full bg-secondary/15" />
+            </div>
+            <div className="flex items-center justify-between px-6 pb-4 pt-2 border-b border-secondary/5 shrink-0">
+              <h2 className="text-[11px] font-black uppercase tracking-[0.3em] text-secondary">
+                {title}
+              </h2>
+              <button
+                type="button"
+                aria-label="Cerrar"
+                onClick={onClose}
+                className="p-2 rounded-full hover:bg-secondary/5 transition-colors"
+              >
+                <X className="w-5 h-5 text-secondary" />
+              </button>
+            </div>
+            <div className="overflow-y-auto overscroll-contain px-3 py-3 pb-[max(1.5rem,env(safe-area-inset-bottom))] space-y-1">
+              {options.map((opt) => (
+                <button
+                  key={opt.id ?? 'all'}
+                  type="button"
+                  onClick={opt.onSelect}
+                  className={`w-full flex items-center justify-between px-5 py-4 text-[11px] font-black uppercase tracking-[0.2em] transition-colors rounded-2xl ${
+                    opt.selected
+                      ? 'text-primary bg-primary/5'
+                      : 'text-secondary hover:bg-gray-50'
+                  }`}
+                >
+                  {opt.label}
+                  {opt.selected && <Check className="w-3.5 h-3.5" />}
+                </button>
+              ))}
+            </div>
+          </motion.div>
+        </div>
+      )}
+    </AnimatePresence>,
+    document.body
+  );
 }
 
 const CategoryPage: React.FC = () => {
@@ -48,6 +135,18 @@ const CategoryPage: React.FC = () => {
   const [isMobileLabelMenuOpen, setIsMobileLabelMenuOpen] = useState(false);
 
   allProductsLengthRef.current = allProducts.length;
+
+  React.useEffect(() => {
+    const anyOpen = isMobileMenuOpen || isMobileLabelMenuOpen;
+    if (anyOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = '';
+    }
+    return () => {
+      document.body.style.overflow = '';
+    };
+  }, [isMobileMenuOpen, isMobileLabelMenuOpen]);
 
   const pageSize = 12;
 
@@ -220,11 +319,12 @@ const CategoryPage: React.FC = () => {
           
           {subcategories && subcategories.length > 0 && (
             <div className="mt-12">
-              <div className="block md:hidden px-6 relative z-20">
+              <div className="block md:hidden px-6">
                 <div className="max-w-[280px] mx-auto">
                   <button
+                    type="button"
                     onClick={() => {
-                      setIsMobileMenuOpen((open) => !open);
+                      setIsMobileMenuOpen(true);
                       setIsMobileLabelMenuOpen(false);
                     }}
                     className="w-full bg-accent-dark border border-secondary/10 px-6 py-4 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between group hover:border-primary/50 transition-all rounded-xl"
@@ -232,39 +332,8 @@ const CategoryPage: React.FC = () => {
                     <span className="flex-1 text-center">
                       {selectedSub ? subcategories.find(s => s.id === selectedSub)?.name.toUpperCase() : 'TODAS LAS PIEZAS'}
                     </span>
-                    <ChevronDown className={`w-4 h-4 text-primary transition-transform duration-300 ${isMobileMenuOpen ? 'rotate-180' : ''}`} />
+                    <ChevronDown className="w-4 h-4 text-primary" />
                   </button>
-                  
-                  <AnimatePresence>
-                    {isMobileMenuOpen && (
-                      <motion.div 
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="mt-2 bg-white border border-gray-100 shadow-2xl overflow-hidden rounded-2xl"
-                      >
-                        <div className="max-h-[60vh] overflow-y-auto py-2 space-y-1 px-2">
-                          <button 
-                            onClick={() => handleSubChange(null)}
-                            className={`w-full flex items-center justify-between px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] transition-colors rounded-xl ${!selectedSub ? 'text-primary bg-primary/5' : 'text-secondary hover:bg-gray-50'}`}
-                          >
-                            TODAS LAS PIEZAS
-                            {!selectedSub && <Check className="w-3 h-3" />}
-                          </button>
-                          {subcategories.map(sub => (
-                            <button 
-                              key={sub.id}
-                              onClick={() => handleSubChange(sub.id)}
-                              className={`w-full flex items-center justify-between px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] transition-colors rounded-xl ${selectedSub === sub.id ? 'text-primary bg-primary/5' : 'text-secondary hover:bg-gray-50'}`}
-                            >
-                              {sub.name}
-                              {selectedSub === sub.id && <Check className="w-3 h-3" />}
-                            </button>
-                          ))}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
                 </div>
               </div>
 
@@ -294,12 +363,12 @@ const CategoryPage: React.FC = () => {
                 Filtrar por etiqueta
               </p>
 
-              <div className="block md:hidden px-6 relative z-10">
+              <div className="block md:hidden px-6">
                 <div className="max-w-[280px] mx-auto">
                   <button
                     type="button"
                     onClick={() => {
-                      setIsMobileLabelMenuOpen((open) => !open);
+                      setIsMobileLabelMenuOpen(true);
                       setIsMobileMenuOpen(false);
                     }}
                     className="w-full bg-accent-dark border border-secondary/10 px-6 py-4 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between rounded-xl"
@@ -309,42 +378,8 @@ const CategoryPage: React.FC = () => {
                         ? shopLabels.find((l) => l.id === selectedLabel)?.name.toUpperCase()
                         : 'TODAS LAS ETIQUETAS'}
                     </span>
-                    <ChevronDown
-                      className={`w-4 h-4 text-primary transition-transform ${isMobileLabelMenuOpen ? 'rotate-180' : ''}`}
-                    />
+                    <ChevronDown className="w-4 h-4 text-primary" />
                   </button>
-                  <AnimatePresence>
-                    {isMobileLabelMenuOpen && (
-                      <motion.div
-                        initial={{ opacity: 0, height: 0 }}
-                        animate={{ opacity: 1, height: 'auto' }}
-                        exit={{ opacity: 0, height: 0 }}
-                        className="mt-2 bg-white border shadow-2xl overflow-hidden rounded-2xl"
-                      >
-                        <div className="max-h-[50vh] overflow-y-auto py-2 px-2 space-y-1">
-                          <button
-                            type="button"
-                            onClick={() => handleLabelChange(null)}
-                            className={`w-full flex items-center justify-between px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] rounded-xl ${!selectedLabel ? 'text-primary bg-primary/5' : 'text-secondary'}`}
-                          >
-                            TODAS
-                            {!selectedLabel && <Check className="w-3 h-3" />}
-                          </button>
-                          {shopLabels.map((label) => (
-                            <button
-                              key={label.id}
-                              type="button"
-                              onClick={() => handleLabelChange(Number(label.id))}
-                              className={`w-full flex items-center justify-between px-6 py-4 text-[10px] font-black uppercase tracking-[0.2em] rounded-xl ${selectedLabel === Number(label.id) ? 'text-primary bg-primary/5' : 'text-secondary'}`}
-                            >
-                              {label.name}
-                              {selectedLabel === Number(label.id) && <Check className="w-3 h-3" />}
-                            </button>
-                          ))}
-                        </div>
-                      </motion.div>
-                    )}
-                  </AnimatePresence>
                 </div>
               </div>
 
@@ -370,6 +405,46 @@ const CategoryPage: React.FC = () => {
             </div>
           )}
         </header>
+
+        <MobileFilterSheet
+          open={isMobileMenuOpen}
+          title="Piezas"
+          onClose={() => setIsMobileMenuOpen(false)}
+          options={[
+            {
+              id: null,
+              label: 'Todas las piezas',
+              selected: !selectedSub,
+              onSelect: () => handleSubChange(null),
+            },
+            ...(subcategories ?? []).map((sub) => ({
+              id: sub.id,
+              label: sub.name,
+              selected: selectedSub === sub.id,
+              onSelect: () => handleSubChange(sub.id),
+            })),
+          ]}
+        />
+
+        <MobileFilterSheet
+          open={isMobileLabelMenuOpen}
+          title="Etiquetas"
+          onClose={() => setIsMobileLabelMenuOpen(false)}
+          options={[
+            {
+              id: null,
+              label: 'Todas',
+              selected: !selectedLabel,
+              onSelect: () => handleLabelChange(null),
+            },
+            ...(shopLabels ?? []).map((label) => ({
+              id: Number(label.id),
+              label: label.name,
+              selected: selectedLabel === Number(label.id),
+              onSelect: () => handleLabelChange(Number(label.id)),
+            })),
+          ]}
+        />
 
         {isLoading && page === 1 ? (
           <div className="space-y-12">

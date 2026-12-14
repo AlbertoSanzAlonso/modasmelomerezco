@@ -31,7 +31,7 @@ export const HeroSection: React.FC = () => {
   }, []);
 
   return (
-    <section className="relative h-screen flex items-center justify-center overflow-hidden">
+    <section className="relative h-[58dvh] md:h-screen flex items-start md:items-center justify-center overflow-hidden pt-10 md:pt-0">
       {/* Solo en home: evita warnings de preload en /admin y resto de rutas */}
       <Helmet>
         <link rel="preload" href="/assets/videos/hero-poster.webp" as="image" type="image/webp" />
@@ -83,7 +83,7 @@ export const HeroSection: React.FC = () => {
             height={960}
             fetchPriority="high"
             decoding="async"
-            className="w-[85vw] md:w-[60vw] max-w-4xl h-auto mx-auto drop-shadow-2xl animate-float -mt-12 md:-mt-32"
+            className="w-[78vw] md:w-[60vw] max-w-4xl h-auto mx-auto drop-shadow-2xl animate-float md:-mt-32"
             style={{ filter: 'drop-shadow(0 0 30px rgba(0,0,0,0.3))' }}
           />
         </div>
@@ -92,10 +92,10 @@ export const HeroSection: React.FC = () => {
       {/* Scroll Indicator */}
       <div 
         aria-hidden="true"
-        className="absolute bottom-20 left-1/2 -translate-x-1/2 flex flex-col items-center gap-4 opacity-40"
+        className="absolute bottom-6 md:bottom-20 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 md:gap-4 opacity-40"
       >
         <span className="text-[10px] font-bold tracking-[0.5em] uppercase vertical-rl text-white">Desliza</span>
-        <div className="w-px h-12 bg-white" />
+        <div className="w-px h-8 md:h-12 bg-white" />
       </div>
     </section>
   );

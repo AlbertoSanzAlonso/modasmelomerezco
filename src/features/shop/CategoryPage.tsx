@@ -166,6 +166,25 @@ const CategoryPage: React.FC = () => {
     setIsPastHeader(false);
   }, [category]);
 
+  // Quita el borde/fondo del navbar para fundirlo con la franja de filtros
+  useEffect(() => {
+    const root = document.documentElement;
+    const mq = window.matchMedia('(max-width: 767px)');
+    const sync = () => {
+      if (isPastHeader && mq.matches) {
+        root.setAttribute('data-category-filters-sticky', '');
+      } else {
+        root.removeAttribute('data-category-filters-sticky');
+      }
+    };
+    sync();
+    mq.addEventListener('change', sync);
+    return () => {
+      mq.removeEventListener('change', sync);
+      root.removeAttribute('data-category-filters-sticky');
+    };
+  }, [isPastHeader]);
+
   allProductsLengthRef.current = allProducts.length;
 
   React.useEffect(() => {
@@ -470,24 +489,22 @@ const CategoryPage: React.FC = () => {
       </div>
 
       {isPastHeader && (
-        <div
-          className={`md:hidden fixed top-20 inset-x-0 z-40 h-8 -mt-px ${
-            isOverlayOpen
-              ? ''
-              : 'bg-accent/80 backdrop-blur-md border-b border-secondary/3'
-          }`}
-        >
-          {!isOverlayOpen && (
-            <button
-              type="button"
-              onClick={() => setIsOverlayOpen(true)}
-              aria-expanded={false}
-              aria-label="Mostrar filtros"
-              className="absolute right-2 bottom-0.5 z-20 p-1.5 rounded-full text-black hover:text-black/70 active:scale-95 transition-colors"
-            >
-              <ChevronDown className="w-4 h-4" strokeWidth={2.5} />
-            </button>
-          )}
+        <div className="md:hidden fixed top-0 inset-x-0 z-40 bg-accent/80 backdrop-blur-md border-b border-secondary/3 pointer-events-none">
+          {/* Misma capa que el navbar: sin corte entre ambos */}
+          <div className="h-20" aria-hidden />
+          <div className="relative h-8 pointer-events-auto">
+            {!isOverlayOpen && (
+              <button
+                type="button"
+                onClick={() => setIsOverlayOpen(true)}
+                aria-expanded={false}
+                aria-label="Mostrar filtros"
+                className="absolute right-2 bottom-0.5 z-20 p-1.5 rounded-full text-black hover:text-black/70 active:scale-95 transition-colors"
+              >
+                <ChevronDown className="w-4 h-4" strokeWidth={2.5} />
+              </button>
+            )}
+          </div>
 
           <AnimatePresence initial={false}>
             {isOverlayOpen && (
@@ -497,7 +514,7 @@ const CategoryPage: React.FC = () => {
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={FILTER_PANEL_TRANSITION}
-                className="absolute inset-x-0 top-0 z-10 overflow-hidden bg-accent/80 backdrop-blur-md border-b border-secondary/3 -mt-px pt-px"
+                className="overflow-hidden pointer-events-auto -mt-8"
               >
                 <div className="relative max-w-[1800px] mx-auto px-6 pt-3 pb-3 text-center">
                   {mobileFiltersBody}

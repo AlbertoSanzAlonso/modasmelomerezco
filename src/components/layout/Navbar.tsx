@@ -67,7 +67,7 @@ export const Navbar: FC<NavbarProps> = ({ setIsCartOpen, isMenuOpen, setIsMenuOp
   return (
     <>
       <SearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
-      <nav className="fixed top-0 w-full z-50 bg-accent/80 backdrop-blur-md border-b border-secondary/3">
+      <nav className="fixed top-0 w-full z-50 bg-accent/80 backdrop-blur-md border-b border-secondary/3 transition-[background-color,border-color,backdrop-filter] duration-200 [html[data-category-filters-sticky]_&]:border-transparent [html[data-category-filters-sticky]_&]:bg-transparent [html[data-category-filters-sticky]_&]:backdrop-blur-none [html[data-category-filters-sticky]_&]:supports-[backdrop-filter]:bg-transparent">
         <div className="max-w-[1800px] mx-auto px-6 lg:px-12">
           <div className="flex justify-between items-center h-20">
             <div className="flex min-[1800px]:hidden flex-1">

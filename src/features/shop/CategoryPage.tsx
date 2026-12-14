@@ -14,7 +14,9 @@ import { absoluteUrl, truncateDescription } from '@/lib/seo/constants';
 
 /** Navbar h-20: el sentinel deja de intersectar al pasar debajo del nav */
 const NAV_OFFSET_ROOT_MARGIN = '-80px 0px 0px 0px';
-const FILTER_PANEL_TRANSITION = { duration: 0.18, ease: [0.22, 1, 0.36, 1] } as const;
+const FILTER_EASE = [0.22, 1, 0.36, 1] as const;
+const FILTER_PANEL_TRANSITION = { duration: 0.18, ease: FILTER_EASE } as const;
+const FILTER_STRIP_TRANSITION = { duration: 0.28, ease: FILTER_EASE } as const;
 
 function parseIdParam(value: string | null): number | null {
   if (!value) return null;
@@ -137,8 +139,10 @@ const CategoryPage: React.FC = () => {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileLabelMenuOpen, setIsMobileLabelMenuOpen] = useState(false);
-  /** Franja fija solo cuando el header in-flow está totalmente oculto */
+  /** Header in-flow totalmente oculto */
   const [isPastHeader, setIsPastHeader] = useState(false);
+  /** Chrome sticky visible (incluye salida animada tras isPastHeader=false) */
+  const [stickyChrome, setStickyChrome] = useState(false);
   /** Panel de filtros abierto en overlay (solo con franja fija) */
   const [isOverlayOpen, setIsOverlayOpen] = useState(false);
   const mobileHeaderBlockRef = useRef<HTMLDivElement>(null);
@@ -152,6 +156,7 @@ const CategoryPage: React.FC = () => {
         // threshold 0: past solo cuando no queda ningún píxel visible bajo el navbar
         const past = !entry.isIntersecting;
         setIsPastHeader(past);
+        if (past) setStickyChrome(true);
         if (!past) setIsOverlayOpen(false);
       },
       { root: null, rootMargin: NAV_OFFSET_ROOT_MARGIN, threshold: 0 },
@@ -164,14 +169,15 @@ const CategoryPage: React.FC = () => {
   useEffect(() => {
     setIsOverlayOpen(false);
     setIsPastHeader(false);
+    setStickyChrome(false);
   }, [category]);
 
-  // Quita el borde/fondo del navbar para fundirlo con la franja de filtros
+  // Quita el borde/fondo del navbar mientras la franja (o su fade-out) está activa
   useEffect(() => {
     const root = document.documentElement;
     const mq = window.matchMedia('(max-width: 767px)');
     const sync = () => {
-      if (isPastHeader && mq.matches) {
+      if (stickyChrome && mq.matches) {
         root.setAttribute('data-category-filters-sticky', '');
       } else {
         root.removeAttribute('data-category-filters-sticky');
@@ -183,7 +189,7 @@ const CategoryPage: React.FC = () => {
       mq.removeEventListener('change', sync);
       root.removeAttribute('data-category-filters-sticky');
     };
-  }, [isPastHeader]);
+  }, [stickyChrome]);
 
   allProductsLengthRef.current = allProducts.length;
 
@@ -488,51 +494,74 @@ const CategoryPage: React.FC = () => {
         {mobileFiltersBody}
       </div>
 
-      {isPastHeader && (
-        <div className="md:hidden fixed top-0 inset-x-0 z-40 bg-accent/80 backdrop-blur-md border-b border-secondary/3 pointer-events-none">
-          {/* Misma capa que el navbar: sin corte entre ambos */}
-          <div className="h-20" aria-hidden />
-          <div className="relative h-8 pointer-events-auto">
-            {!isOverlayOpen && (
-              <button
-                type="button"
-                onClick={() => setIsOverlayOpen(true)}
-                aria-expanded={false}
-                aria-label="Mostrar filtros"
-                className="absolute right-2 bottom-0.5 z-20 p-1.5 rounded-full text-black hover:text-black/70 active:scale-95 transition-colors"
-              >
-                <ChevronDown className="w-4 h-4" strokeWidth={2.5} />
-              </button>
-            )}
-          </div>
+      <AnimatePresence
+        initial={false}
+        onExitComplete={() => {
+          if (!isPastHeader) setStickyChrome(false);
+        }}
+      >
+        {isPastHeader && (
+          <motion.div
+            key="category-sticky-strip"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={FILTER_STRIP_TRANSITION}
+            className="md:hidden fixed top-0 inset-x-0 z-40 bg-accent/80 backdrop-blur-md border-b border-secondary/3 pointer-events-none"
+          >
+            {/* Misma capa que el navbar: sin corte entre ambos */}
+            <div className="h-20" aria-hidden />
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 32, opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={FILTER_STRIP_TRANSITION}
+              className="relative overflow-hidden pointer-events-auto"
+            >
+              {!isOverlayOpen && (
+                <motion.button
+                  type="button"
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ ...FILTER_STRIP_TRANSITION, delay: 0.04 }}
+                  onClick={() => setIsOverlayOpen(true)}
+                  aria-expanded={false}
+                  aria-label="Mostrar filtros"
+                  className="absolute right-2 bottom-0.5 z-20 p-1.5 rounded-full text-black hover:text-black/70 active:scale-95 transition-colors"
+                >
+                  <ChevronDown className="w-4 h-4" strokeWidth={2.5} />
+                </motion.button>
+              )}
+            </motion.div>
 
-          <AnimatePresence initial={false}>
-            {isOverlayOpen && (
-              <motion.div
-                key="category-filters-overlay"
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: 'auto', opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={FILTER_PANEL_TRANSITION}
-                className="overflow-hidden pointer-events-auto -mt-8"
-              >
-                <div className="relative max-w-[1800px] mx-auto px-6 pt-3 pb-3 text-center">
-                  {mobileFiltersBody}
-                  <button
-                    type="button"
-                    onClick={() => setIsOverlayOpen(false)}
-                    aria-expanded
-                    aria-label="Ocultar filtros"
-                    className="absolute right-1 bottom-1 z-20 p-1.5 rounded-full text-black hover:text-black/70 active:scale-95 transition-colors"
-                  >
-                    <ChevronDown className="w-4 h-4 rotate-180" strokeWidth={2.5} />
-                  </button>
-                </div>
-              </motion.div>
-            )}
-          </AnimatePresence>
-        </div>
-      )}
+            <AnimatePresence initial={false}>
+              {isOverlayOpen && (
+                <motion.div
+                  key="category-filters-overlay"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={FILTER_PANEL_TRANSITION}
+                  className="overflow-hidden pointer-events-auto -mt-8"
+                >
+                  <div className="relative max-w-[1800px] mx-auto px-6 pt-3 pb-3 text-center">
+                    {mobileFiltersBody}
+                    <button
+                      type="button"
+                      onClick={() => setIsOverlayOpen(false)}
+                      aria-expanded
+                      aria-label="Ocultar filtros"
+                      className="absolute right-1 bottom-1 z-20 p-1.5 rounded-full text-black hover:text-black/70 active:scale-95 transition-colors"
+                    >
+                      <ChevronDown className="w-4 h-4 rotate-180" strokeWidth={2.5} />
+                    </button>
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="max-w-[1800px] mx-auto px-6 lg:px-12 pt-2 md:pt-0">
         <MobileFilterSheet

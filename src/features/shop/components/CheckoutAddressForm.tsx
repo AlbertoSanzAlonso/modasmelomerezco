@@ -29,6 +29,8 @@ interface CheckoutAddressFormProps {
   zipMunicipalities?: string[];
   /** Tipo de envío: oculta campos innecesarios en local / punto Nacex. */
   shippingOption?: 'home' | 'local' | 'nacex_point';
+  /** Contenido justo debajo del CP (p. ej. selector de punto Nacex). */
+  afterZip?: React.ReactNode;
 }
 
 const fieldClass =
@@ -102,6 +104,7 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
   requireGuestContact = false,
   zipMunicipalities = [],
   shippingOption = 'home',
+  afterZip,
 }) => {
   const [customCityMode, setCustomCityMode] = useState(false);
 
@@ -243,7 +246,7 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
         />
 
         {needsZip && (
-          <div className={`${needsFullAddress ? 'col-span-2' : 'col-span-2'} relative`}>
+          <div className="col-span-2 relative">
             <input
               type="text"
               id="checkout-zip"
@@ -265,6 +268,8 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
             )}
           </div>
         )}
+
+        {afterZip && <div className="col-span-2">{afterZip}</div>}
 
         {needsFullAddress && (
           <>

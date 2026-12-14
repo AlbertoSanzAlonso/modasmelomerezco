@@ -325,21 +325,28 @@ const CheckoutPage = () => {
                       hasAddresses={!!user?.addresses?.length}
                       requireGuestContact={!isAuthenticated}
                       shippingOption={shippingOption}
+                      afterZip={
+                        shippingOption === 'nacex_point' ? (
+                          <NacexPointSelector
+                            selectedPoint={selectedPoint}
+                            onSelect={setSelectedNacexPoint}
+                            zipCode={formData.zip}
+                          />
+                        ) : undefined
+                      }
                     />
                   )}
 
-                  {shippingOption === 'nacex_point' && (
-                    <>
-                      <p className="text-xs md:text-sm text-secondary/60 leading-relaxed">
-                        El código postal de la dirección se usa para buscar el punto Nacex. La dirección completa va en la factura.
-                      </p>
+                  {/* Dirección guardada: selector de punto justo debajo (sin formulario). */}
+                  {shippingOption === 'nacex_point' &&
+                    isAuthenticated &&
+                    !needsAddressForm && (
                       <NacexPointSelector
                         selectedPoint={selectedPoint}
                         onSelect={setSelectedNacexPoint}
                         zipCode={formData.zip}
                       />
-                    </>
-                  )}
+                    )}
 
                   {shippingOption === 'local' && (
                     <p className="text-xs md:text-sm text-secondary/60 leading-relaxed">

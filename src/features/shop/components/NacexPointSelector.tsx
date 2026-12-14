@@ -17,6 +17,7 @@ interface NacexPoint {
 }
 
 interface NacexPointSelectorProps {
+  className?: string;
   onSelect: (point: NacexPoint) => void;
   selectedPoint?: any;
   zipCode?: string;
@@ -296,6 +297,7 @@ function NacexPointModal({
 }
 
 export const NacexPointSelector: React.FC<NacexPointSelectorProps> = ({
+  className = '',
   onSelect,
   selectedPoint,
   zipCode,
@@ -356,25 +358,25 @@ export const NacexPointSelector: React.FC<NacexPointSelectorProps> = ({
 
   return (
     <>
-      <div className="mt-3 md:mt-8">
+      <div className={className}>
         <button
           type="button"
           onClick={() => setModalOpen(true)}
           disabled={!zipReady}
-          className={`w-full text-left p-4 md:p-6 rounded-xl md:rounded-2xl border-2 transition-all flex items-center gap-3 md:gap-5 ${
+          className={`w-full text-left px-3 py-2.5 md:px-4 md:py-3 rounded-lg md:rounded-xl border transition-all flex items-center gap-2.5 md:gap-3 ${
             hasSelection
-              ? 'bg-primary/5 border-primary shadow-md'
-              : 'bg-white border-primary/15 hover:border-primary/40'
+              ? 'bg-primary/5 border-primary'
+              : 'bg-gray-50 border-gray-200 hover:border-primary/40'
           } ${!zipReady ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          <div className="bg-primary/10 p-2.5 md:p-4 rounded-xl md:rounded-2xl shrink-0">
-            <MapPin className="text-primary w-4 h-4 md:w-5 md:h-5" />
+          <div className="bg-primary/10 p-2 rounded-lg shrink-0">
+            <MapPin className="text-primary w-4 h-4" />
           </div>
           <div className="min-w-0 flex-1">
-            <p className="text-[11px] md:text-[12px] font-black uppercase tracking-[0.2em] text-secondary leading-none">
+            <p className="text-[10px] md:text-[11px] font-black uppercase tracking-widest text-secondary leading-none">
               {hasSelection ? 'Punto Nacex seleccionado' : 'Elegir Punto Nacex'}
             </p>
-            <p className="text-[10px] text-secondary/50 uppercase tracking-widest mt-2 font-bold truncate">
+            <p className="text-[9px] md:text-[10px] text-secondary/50 uppercase tracking-widest mt-1 font-bold truncate">
               {!zipReady
                 ? 'Introduce el código postal primero'
                 : hasSelection
@@ -384,7 +386,7 @@ export const NacexPointSelector: React.FC<NacexPointSelectorProps> = ({
                     : 'Selecciona un punto de recogida'}
             </p>
           </div>
-          <ChevronRight className="w-4 h-4 md:w-5 md:h-5 text-secondary/30 shrink-0" />
+          <ChevronRight className="w-4 h-4 text-secondary/30 shrink-0" />
         </button>
       </div>
 

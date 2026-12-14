@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from "@/components/ui/Button";
 import { formatEur } from '@/lib/productOffer';
+import { useCartStore } from "@/store/useCartStore";
 
 // Hooks
 import { useCheckoutForm } from './hooks/useCheckoutForm';
@@ -22,6 +23,8 @@ const STEPS = [
   { id: 2, label: 'Datos' },
   { id: 3, label: 'Pago' },
 ] as const;
+
+const STORE_PATH = '/categoria/ropa';
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
@@ -63,6 +66,42 @@ const CheckoutPage = () => {
 
   const needsAddressForm =
     selectedAddressId === 'new' || !user?.addresses?.length;
+
+  // Si el cliente vacía el carrito en checkout, avisar y volver a la tienda
+  useEffect(() => {
+    if (showSuccessModal) return;
+
+    let cancelled = false;
+
+    const redirectIfEmpty = () => {
+      if (cancelled) return;
+      if (useCartStore.getState().items.length > 0) return;
+
+      useCartStore.getState().setIsCartOpen(false);
+      openModal({
+        title: 'Carrito vacío',
+        message: 'No tienes ningún artículo en el carrito. Vuelve a la tienda para seguir comprando.',
+        type: 'info',
+        actionLabel: 'Volver a la tienda',
+      });
+      navigate(STORE_PATH, { replace: true });
+    };
+
+    if (useCartStore.persist.hasHydrated()) {
+      redirectIfEmpty();
+      return () => {
+        cancelled = true;
+      };
+    }
+
+    const unsub = useCartStore.persist.onFinishHydration(() => {
+      redirectIfEmpty();
+    });
+    return () => {
+      cancelled = true;
+      unsub();
+    };
+  }, [items.length, showSuccessModal, navigate, openModal]);
 
   // Redsys Error Notification
   useEffect(() => {

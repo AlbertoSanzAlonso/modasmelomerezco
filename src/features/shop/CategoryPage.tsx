@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -11,6 +11,9 @@ import type { Product, Subcategory, Label } from '@/types';
 import { useScrollRestoration } from "@/lib/useScrollRestoration";
 import { SeoHelmet } from '@/components/seo/SeoHelmet';
 import { absoluteUrl, truncateDescription } from '@/lib/seo/constants';
+
+const MOBILE_FILTER_STRIP_PX = 32; // h-8
+const SCROLL_TOP_THRESHOLD_PX = 12;
 
 function parseIdParam(value: string | null): number | null {
   if (!value) return null;
@@ -134,10 +137,37 @@ const CategoryPage: React.FC = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileLabelMenuOpen, setIsMobileLabelMenuOpen] = useState(false);
   const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
+  const [isAtTop, setIsAtTop] = useState(true);
+  const [mobileHeaderHeight, setMobileHeaderHeight] = useState(MOBILE_FILTER_STRIP_PX);
+  const mobileHeaderRef = useRef<HTMLDivElement>(null);
+  const wasAtTopRef = useRef(true);
+
+  // Arriba: header normal (ocupa espacio). Al deslizar: se pliega y pasa a overlay.
+  React.useEffect(() => {
+    const syncScroll = () => {
+      const atTop = window.scrollY <= SCROLL_TOP_THRESHOLD_PX;
+      setIsAtTop(atTop);
+
+      if (wasAtTopRef.current && !atTop) {
+        setIsHeaderCollapsed(true);
+      } else if (!wasAtTopRef.current && atTop) {
+        setIsHeaderCollapsed(false);
+      }
+      wasAtTopRef.current = atTop;
+    };
+
+    syncScroll();
+    window.addEventListener('scroll', syncScroll, { passive: true });
+    return () => window.removeEventListener('scroll', syncScroll);
+  }, []);
 
   React.useEffect(() => {
     setIsHeaderCollapsed(false);
+    wasAtTopRef.current = window.scrollY <= SCROLL_TOP_THRESHOLD_PX;
+    setIsAtTop(wasAtTopRef.current);
   }, [category]);
+
+  const isOverlayMode = !isAtTop;
 
   allProductsLengthRef.current = allProducts.length;
 
@@ -306,6 +336,30 @@ const CategoryPage: React.FC = () => {
     `Descubre ${categoryTitle.toLowerCase()} en Modas Me lo Merezco. Moda para mujer con envío gratuito desde 50 €.`,
   );
 
+  useLayoutEffect(() => {
+    const el = mobileHeaderRef.current;
+    if (!el) return;
+
+    const syncHeight = () => {
+      if (isOverlayMode) {
+        setMobileHeaderHeight(MOBILE_FILTER_STRIP_PX);
+        return;
+      }
+      setMobileHeaderHeight(Math.max(el.offsetHeight, MOBILE_FILTER_STRIP_PX));
+    };
+
+    syncHeight();
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [
+    isOverlayMode,
+    isHeaderCollapsed,
+    category,
+    subcategories?.length,
+    shopLabels?.length,
+  ]);
+
   return (
     <div className="bg-accent min-h-screen pb-24 md:pt-12 md:pb-32 text-secondary">
       <SeoHelmet
@@ -332,23 +386,28 @@ const CategoryPage: React.FC = () => {
         }}
       />
 
-      {/* Móvil: franja fija; al desplegar se superpone sin empujar la rejilla */}
+      {/* Móvil: arriba ocupa espacio; al deslizar se pliega y el desplegado se superpone */}
       <header className="fixed top-20 inset-x-0 z-40 md:static md:z-auto">
-        {/* —— Móvil: barra + panel overlay —— */}
-        <div className="md:hidden relative h-8 bg-accent/80 backdrop-blur-md border-b border-secondary/3">
-          <button
-            type="button"
-            onClick={() => setIsHeaderCollapsed((v) => !v)}
-            aria-expanded={!isHeaderCollapsed}
-            aria-label={isHeaderCollapsed ? 'Mostrar filtros' : 'Ocultar filtros'}
-            className="absolute right-3 top-1/2 -translate-y-1/2 z-20 p-1.5 rounded-full text-secondary/30 hover:text-secondary/55 active:scale-95 transition-colors"
-          >
-            <ChevronDown
-              className={`w-3.5 h-3.5 transition-transform duration-300 ease-out ${
-                isHeaderCollapsed ? '' : 'rotate-180'
-              }`}
-            />
-          </button>
+        {/* —— Móvil —— */}
+        <div
+          ref={mobileHeaderRef}
+          className={`md:hidden relative ${isOverlayMode ? 'h-8' : ''} ${
+            isOverlayMode && isHeaderCollapsed
+              ? 'bg-accent/80 backdrop-blur-md border-b border-secondary/3'
+              : ''
+          }`}
+        >
+          {isOverlayMode && isHeaderCollapsed && (
+            <button
+              type="button"
+              onClick={() => setIsHeaderCollapsed(false)}
+              aria-expanded={false}
+              aria-label="Mostrar filtros"
+              className="absolute right-2 bottom-0.5 z-20 p-1.5 rounded-full text-black hover:text-black/70 active:scale-95 transition-colors"
+            >
+              <ChevronDown className="w-4 h-4" strokeWidth={2.5} />
+            </button>
+          )}
 
           <AnimatePresence initial={false}>
             {!isHeaderCollapsed && (
@@ -358,9 +417,11 @@ const CategoryPage: React.FC = () => {
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
-                className="absolute inset-x-0 top-0 z-10 overflow-hidden bg-accent/80 backdrop-blur-md border-b border-secondary/3"
+                className={`overflow-hidden bg-accent/80 backdrop-blur-md border-b border-secondary/3 ${
+                  isOverlayMode ? 'absolute inset-x-0 top-0 z-10' : 'relative'
+                }`}
               >
-                <div className="max-w-[1800px] mx-auto px-6 pt-3 pb-3 pr-10 text-center">
+                <div className="relative max-w-[1800px] mx-auto px-6 pt-3 pb-3 text-center">
                   <h1 className="text-[9vw] font-black tracking-tighter uppercase italic mb-2 leading-none">
                     {category}
                   </h1>
@@ -407,6 +468,18 @@ const CategoryPage: React.FC = () => {
                         </button>
                       </div>
                     </div>
+                  )}
+
+                  {isOverlayMode && (
+                    <button
+                      type="button"
+                      onClick={() => setIsHeaderCollapsed(true)}
+                      aria-expanded
+                      aria-label="Ocultar filtros"
+                      className="absolute right-1 bottom-1 z-20 p-1.5 rounded-full text-black hover:text-black/70 active:scale-95 transition-colors"
+                    >
+                      <ChevronDown className="w-4 h-4 rotate-180" strokeWidth={2.5} />
+                    </button>
                   )}
                 </div>
               </motion.div>
@@ -471,8 +544,12 @@ const CategoryPage: React.FC = () => {
         </div>
       </header>
 
-      {/* Solo reserva la franja de la flecha; el panel desplegado se superpone */}
-      <div className="md:hidden h-8" aria-hidden />
+      {/* Arriba: altura real del header. Al deslizar: solo la franja (overlay). */}
+      <div
+        className="md:hidden transition-[height] duration-300 ease-out"
+        style={{ height: mobileHeaderHeight }}
+        aria-hidden
+      />
 
       <div className="max-w-[1800px] mx-auto px-6 lg:px-12 pt-4 md:pt-0">
         <MobileFilterSheet

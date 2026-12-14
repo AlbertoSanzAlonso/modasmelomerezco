@@ -138,13 +138,28 @@ const CategoryPage: React.FC = () => {
 
   React.useEffect(() => {
     const anyOpen = isMobileMenuOpen || isMobileLabelMenuOpen;
+    const googleBadge = document.getElementById('google-merchantwidget-iframe-wrapper');
+
     if (anyOpen) {
       document.body.style.overflow = 'hidden';
+      // El iframe de Google Merchant usa z-index muy alto; ocultarlo como en checkout
+      if (googleBadge) {
+        googleBadge.style.setProperty('display', 'none', 'important');
+        googleBadge.setAttribute('aria-hidden', 'true');
+      }
     } else {
       document.body.style.overflow = '';
+      if (googleBadge) {
+        googleBadge.style.removeProperty('display');
+        googleBadge.removeAttribute('aria-hidden');
+      }
     }
     return () => {
       document.body.style.overflow = '';
+      if (googleBadge) {
+        googleBadge.style.removeProperty('display');
+        googleBadge.removeAttribute('aria-hidden');
+      }
     };
   }, [isMobileMenuOpen, isMobileLabelMenuOpen]);
 

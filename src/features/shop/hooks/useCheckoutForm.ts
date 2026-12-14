@@ -266,9 +266,13 @@ export const useCheckoutForm = () => {
       }
     }
 
-    // Domicilio o recogida local: dirección completa (envío o facturación)
-    if (shippingOption === 'home' || shippingOption === 'local') {
-      const forBilling = shippingOption === 'local';
+    // Domicilio, local o punto Nacex: dirección completa (envío o facturación)
+    if (
+      shippingOption === 'home' ||
+      shippingOption === 'local' ||
+      shippingOption === 'nacex_point'
+    ) {
+      const forBilling = shippingOption === 'local' || shippingOption === 'nacex_point';
       if (!formData.zip?.trim() || formData.zip.replace(/\D/g, '').length !== 5) {
         openModal({
           title: 'Código postal obligatorio',
@@ -277,8 +281,9 @@ export const useCheckoutForm = () => {
         });
         return false;
       }
+      // Local: facturación puede ser extrapeninsular. Domicilio y punto Nacex: solo península.
       if (
-        !forBilling &&
+        shippingOption !== 'local' &&
         (isNonPeninsularZip(formData.zip) || isNonPeninsularProvince(formData.province))
       ) {
         openModal({

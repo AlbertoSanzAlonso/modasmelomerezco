@@ -12,6 +12,9 @@ interface ShippingMethodSelectorProps {
   onPointSelect?: (point: any) => void;
   zipCode?: string;
   freeShipping?: boolean;
+  /** Si false, no muestra el buscador de puntos (p. ej. wizard: puntos en el paso de dirección). */
+  showPointSelector?: boolean;
+  className?: string;
 }
 
 export const ShippingMethodSelector: React.FC<ShippingMethodSelectorProps> = ({
@@ -21,10 +24,12 @@ export const ShippingMethodSelector: React.FC<ShippingMethodSelectorProps> = ({
   onPointSelect,
   zipCode,
   freeShipping = false,
+  showPointSelector = true,
+  className = '',
 }) => {
   const paidShippingLabel = freeShipping ? 'Gratis' : '5,50€';
   return (
-    <section className="bg-secondary/5 p-8 border border-secondary/10 rounded-2xl mb-12">
+    <section className={`bg-secondary/5 p-8 border border-secondary/10 rounded-2xl ${className}`.trim()}>
       <div className="flex items-center gap-4 mb-8">
         <Truck className="text-primary w-5 h-5" />
         <h3 className="text-xs font-black tracking-[0.4em] uppercase text-secondary">Método de Envío</h3>
@@ -97,7 +102,7 @@ export const ShippingMethodSelector: React.FC<ShippingMethodSelectorProps> = ({
         </div>
       </div>
 
-      {selectedOption === 'nacex_point' && (
+      {showPointSelector && selectedOption === 'nacex_point' && (
         <NacexPointSelector 
           selectedPoint={selectedPoint}
           onSelect={onPointSelect || (() => {})}

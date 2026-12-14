@@ -1,6 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from "@/components/ui/Button";
+import { formatEur } from '@/lib/productOffer';
 
 // Hooks
 import { useCheckoutForm } from './hooks/useCheckoutForm';
@@ -13,9 +15,17 @@ import { CheckoutAddressForm } from './components/CheckoutAddressForm';
 import { CheckoutAddressSelector } from './components/checkout/CheckoutAddressSelector';
 import { CheckoutSuccessModal } from './components/checkout/CheckoutSuccessModal';
 import { CheckoutLoginPrompt } from './components/checkout/CheckoutLoginPrompt';
+import { NacexPointSelector } from './components/NacexPointSelector';
+
+const STEPS = [
+  { id: 1, label: 'Envío' },
+  { id: 2, label: 'Datos' },
+  { id: 3, label: 'Pago' },
+] as const;
 
 const CheckoutPage = () => {
   const navigate = useNavigate();
+  const [step, setStep] = useState(1);
   const {
     items,
     cartTotal,
@@ -51,6 +61,9 @@ const CheckoutPage = () => {
     openModal
   } = useCheckoutForm();
 
+  const needsAddressForm =
+    selectedAddressId === 'new' || !user?.addresses?.length;
+
   // Redsys Error Notification
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -64,66 +77,287 @@ const CheckoutPage = () => {
     }
   }, [openModal]);
 
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [step]);
+
+  const validateStep2 = (): boolean => {
+    if (!isAuthenticated) {
+      if (!formData.email?.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
+        openModal({
+          title: 'Email obligatorio',
+          message: 'Indica un email válido para confirmar el pedido y el envío.',
+          type: 'warning',
+        });
+        return false;
+      }
+      if (!formData.name?.trim()) {
+        openModal({ title: 'Nombre obligatorio', message: 'Indica tu nombre.', type: 'warning' });
+        return false;
+      }
+      const phoneDigits = (formData.phone || '').replace(/\D/g, '');
+      if (phoneDigits.length < 9) {
+        openModal({
+          title: 'Teléfono obligatorio',
+          message: 'Indica un teléfono de contacto (mínimo 9 dígitos).',
+          type: 'warning',
+        });
+        return false;
+      }
+    }
+
+    if (shippingOption === 'home' || shippingOption === 'nacex_point') {
+      if (needsAddressForm || shippingOption === 'nacex_point') {
+        if (!formData.zip?.trim() || formData.zip.replace(/\D/g, '').length !== 5) {
+          openModal({
+            title: 'Código postal obligatorio',
+            message: 'Indica un código postal válido de 5 dígitos.',
+            type: 'warning',
+          });
+          return false;
+        }
+      }
+      if (shippingOption === 'home' && needsAddressForm) {
+        if (!formData.province?.trim() || !formData.city?.trim() || formData.city === 'otra' || !formData.address?.trim()) {
+          openModal({
+            title: 'Dirección incompleta',
+            message: 'Completa provincia, ciudad y dirección para el envío a domicilio.',
+            type: 'warning',
+          });
+          return false;
+        }
+      }
+    }
+
+    if (shippingOption === 'nacex_point' && !selectedNacexPoint) {
+      openModal({
+        title: 'Selecciona un Punto Nacex',
+        message: 'Elige un punto de recogida para continuar.',
+        type: 'warning',
+      });
+      return false;
+    }
+
+    return true;
+  };
+
+  const goNext = () => {
+    if (step === 2 && !validateStep2()) return;
+    setStep((s) => Math.min(3, s + 1));
+  };
+
+  const goBack = () => setStep((s) => Math.max(1, s - 1));
+
   return (
-    <div className="bg-accent min-h-screen pt-12 pb-32 text-secondary">
+    <div className="bg-accent min-h-screen pt-10 pb-28 lg:pb-32 text-secondary">
       <CheckoutSuccessModal show={showSuccessModal} onNavigate={navigate} />
 
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <h1 className="text-5xl font-black tracking-tighter uppercase italic mb-16">Finalizar Pedido</h1>
+        <h1 className="text-4xl md:text-5xl font-black tracking-tighter uppercase italic mb-8 lg:mb-12">
+          Finalizar Pedido
+        </h1>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-20">
-          <div className="lg:col-span-7">
-            {!isAuthenticated && <CheckoutLoginPrompt />}
+        {/* Indicador de pasos */}
+        <nav aria-label="Pasos del pedido" className="mb-10 lg:mb-12">
+          <ol className="flex items-center gap-2 sm:gap-4">
+            {STEPS.map((s, index) => {
+              const active = step === s.id;
+              const done = step > s.id;
+              return (
+                <li key={s.id} className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
+                  <button
+                    type="button"
+                    disabled={s.id > step}
+                    onClick={() => s.id < step && setStep(s.id)}
+                    className={`flex items-center gap-2 min-w-0 ${s.id > step ? 'cursor-default' : 'cursor-pointer'}`}
+                  >
+                    <span
+                      className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-black ${
+                        active
+                          ? 'bg-primary text-white'
+                          : done
+                            ? 'bg-secondary text-white'
+                            : 'bg-secondary/10 text-secondary/40'
+                      }`}
+                    >
+                      {s.id}
+                    </span>
+                    <span
+                      className={`truncate text-[10px] font-black uppercase tracking-[0.2em] ${
+                        active ? 'text-secondary' : done ? 'text-secondary/70' : 'text-secondary/30'
+                      }`}
+                    >
+                      {s.label}
+                    </span>
+                  </button>
+                  {index < STEPS.length - 1 && (
+                    <div className={`hidden sm:block h-px flex-1 ${done ? 'bg-secondary/40' : 'bg-secondary/10'}`} />
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+        </nav>
 
-            {isAuthenticated && user?.addresses && user.addresses.length > 0 && (
-              <CheckoutAddressSelector 
-                addresses={user.addresses}
-                selectedAddressId={selectedAddressId}
-                onSelect={setSelectedAddressId}
-                isChanging={isChangingAddress}
-                setIsChanging={setIsChangingAddress}
-              />
-            )}
-
-            <form onSubmit={handleSubmit} className="space-y-12">
-              <ShippingMethodSelector 
-                selectedOption={shippingOption} 
-                onSelect={setShippingOption} 
-                selectedPoint={selectedPoint}
-                onPointSelect={setSelectedNacexPoint}
-                zipCode={formData.zip}
-                freeShipping={freeShipping}
-              />
-
-              {(selectedAddressId === 'new' || !user?.addresses?.length) && (
-                <CheckoutAddressForm 
-                  formData={formData}
-                  setFormData={setFormData}
-                  isLocating={isLocating}
-                  zipMunicipalities={zipMunicipalities}
-                  onProvinceChange={handleProvinceChange}
-                  onCityChange={handleCityChange}
-                  isAuthenticated={isAuthenticated}
-                  saveToAccount={saveToAccount}
-                  setSaveToAccount={setSaveToAccount}
-                  hasAddresses={!!user?.addresses?.length}
-                  requireGuestContact={!isAuthenticated}
-                />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20">
+          <div className="lg:col-span-7 min-w-0">
+            <form
+              onSubmit={(e) => {
+                if (step !== 3) {
+                  e.preventDefault();
+                  goNext();
+                  return;
+                }
+                handleSubmit(e);
+              }}
+              className="space-y-8"
+            >
+              {step === 1 && (
+                <div className="space-y-8 animate-in fade-in duration-300">
+                  {!isAuthenticated && <CheckoutLoginPrompt />}
+                  <ShippingMethodSelector
+                    selectedOption={shippingOption}
+                    onSelect={setShippingOption}
+                    selectedPoint={selectedPoint}
+                    onPointSelect={setSelectedNacexPoint}
+                    zipCode={formData.zip}
+                    freeShipping={freeShipping}
+                    showPointSelector={false}
+                    className="mb-0"
+                  />
+                  {shippingOption === 'nacex_point' && (
+                    <p className="text-[10px] font-bold tracking-wide text-secondary/50 uppercase px-1">
+                      En el siguiente paso indicarás el código postal y elegirás el punto de recogida.
+                    </p>
+                  )}
+                </div>
               )}
 
-              <PaymentMethodSelector 
-                selectedMethod={paymentMethod} 
-                onSelect={setPaymentMethod} 
-              />
+              {step === 2 && (
+                <div className="space-y-8 animate-in fade-in duration-300">
+                  {isAuthenticated && user?.addresses && user.addresses.length > 0 && (
+                    <CheckoutAddressSelector
+                      addresses={user.addresses}
+                      selectedAddressId={selectedAddressId}
+                      onSelect={setSelectedAddressId}
+                      isChanging={isChangingAddress}
+                      setIsChanging={setIsChangingAddress}
+                    />
+                  )}
 
-              <Button type="submit" size="lg" disabled={isSubmitting} className="w-full py-6 text-base font-black tracking-[0.2em] uppercase italic">
-                {isSubmitting ? 'Procesando...' : `PAGAR ${finalTotal.toFixed(2)}€`}
-              </Button>
+                  {(needsAddressForm || !isAuthenticated) && (
+                    <CheckoutAddressForm
+                      formData={formData}
+                      setFormData={setFormData}
+                      isLocating={isLocating}
+                      zipMunicipalities={zipMunicipalities}
+                      onProvinceChange={handleProvinceChange}
+                      onCityChange={handleCityChange}
+                      isAuthenticated={isAuthenticated}
+                      saveToAccount={saveToAccount}
+                      setSaveToAccount={setSaveToAccount}
+                      hasAddresses={!!user?.addresses?.length}
+                      requireGuestContact={!isAuthenticated}
+                    />
+                  )}
+
+                  {shippingOption === 'nacex_point' && (
+                    <>
+                      {!needsAddressForm && isAuthenticated && (
+                        <div className="relative">
+                          <input
+                            placeholder="CÓDIGO POSTAL PARA BUSCAR PUNTO *"
+                            required
+                            maxLength={5}
+                            autoComplete="off"
+                            className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
+                            value={formData.zip}
+                            onChange={(e) =>
+                              setFormData({
+                                ...formData,
+                                zip: e.target.value.replace(/\D/g, ''),
+                              })
+                            }
+                          />
+                        </div>
+                      )}
+                      <NacexPointSelector
+                        selectedPoint={selectedPoint}
+                        onSelect={setSelectedNacexPoint}
+                        zipCode={formData.zip}
+                      />
+                    </>
+                  )}
+
+                  {shippingOption === 'local' && isAuthenticated && !needsAddressForm && (
+                    <p className="text-sm text-secondary/60 leading-relaxed">
+                      Recogerás el pedido en C/ Sol, 5 · Benalmádena. Pulsa continuar para elegir el pago.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {step === 3 && (
+                <div className="space-y-8 animate-in fade-in duration-300">
+                  <PaymentMethodSelector
+                    selectedMethod={paymentMethod}
+                    onSelect={setPaymentMethod}
+                  />
+                  {/* Resumen compacto en móvil (el sidebar completo solo en desktop) */}
+                  <div className="lg:hidden rounded-2xl border border-secondary/10 bg-accent-dark p-6 space-y-3">
+                    <div className="flex justify-between text-xs uppercase tracking-widest text-secondary/50">
+                      <span>Total</span>
+                      <span className="font-black text-secondary text-base tracking-tight normal-case">
+                        {formatEur(finalTotal)}
+                      </span>
+                    </div>
+                    <p className="text-[9px] text-secondary/40 uppercase tracking-widest">
+                      Envío: {shippingCost === 0 ? 'Gratis' : formatEur(shippingCost)}
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="flex flex-col-reverse sm:flex-row gap-3 sm:gap-4 pt-2">
+                {step > 1 ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="lg"
+                    onClick={goBack}
+                    className="sm:flex-1 py-5 text-sm font-black tracking-widest uppercase"
+                  >
+                    <ChevronLeft className="w-4 h-4 mr-1" /> Atrás
+                  </Button>
+                ) : (
+                  <div className="hidden sm:block sm:flex-1" />
+                )}
+
+                {step < 3 ? (
+                  <Button
+                    type="button"
+                    size="lg"
+                    onClick={goNext}
+                    className="sm:flex-1 py-5 text-sm font-black tracking-widest uppercase italic"
+                  >
+                    Continuar <ChevronRight className="w-4 h-4 ml-1" />
+                  </Button>
+                ) : (
+                  <Button
+                    type="submit"
+                    size="lg"
+                    disabled={isSubmitting}
+                    className="sm:flex-1 py-5 text-sm font-black tracking-[0.2em] uppercase italic"
+                  >
+                    {isSubmitting ? 'Procesando...' : `Pagar ${formatEur(finalTotal)}`}
+                  </Button>
+                )}
+              </div>
             </form>
           </div>
 
-          <div className="lg:col-span-5">
-            <CheckoutSummary 
+          <div className="hidden lg:block lg:col-span-5">
+            <CheckoutSummary
               items={items}
               cartSubtotal={cartSubtotal}
               discountAmount={discountAmount}

@@ -133,6 +133,11 @@ const CategoryPage: React.FC = () => {
   const [allProducts, setAllProducts] = useState<Product[]>([]);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isMobileLabelMenuOpen, setIsMobileLabelMenuOpen] = useState(false);
+  const [isHeaderCollapsed, setIsHeaderCollapsed] = useState(false);
+
+  React.useEffect(() => {
+    setIsHeaderCollapsed(false);
+  }, [category]);
 
   allProductsLengthRef.current = allProducts.length;
 
@@ -314,7 +319,14 @@ const CategoryPage: React.FC = () => {
     const ro = new ResizeObserver(syncHeight);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [category, subcategories?.length, shopLabels?.length, selectedSub, selectedLabel]);
+  }, [
+    category,
+    subcategories?.length,
+    shopLabels?.length,
+    selectedSub,
+    selectedLabel,
+    isHeaderCollapsed,
+  ]);
 
   return (
     <div className="bg-accent min-h-screen pb-24 md:pt-12 md:pb-32 text-secondary">
@@ -347,39 +359,104 @@ const CategoryPage: React.FC = () => {
         ref={stickyHeaderRef}
         className="fixed top-20 inset-x-0 z-40 bg-accent/80 backdrop-blur-md border-b border-secondary/3 md:static md:z-auto md:bg-transparent md:backdrop-blur-none md:border-0"
       >
-        <div className="max-w-[1800px] mx-auto px-6 lg:px-12 pt-3 pb-3 md:pt-0 md:pb-0 md:mb-20 text-center">
-          <h1 className="text-[9vw] md:text-[10vw] font-black tracking-tighter uppercase italic mb-2 md:mb-6 leading-none">
+        {/* —— Móvil: plegable —— */}
+        <div className="md:hidden relative max-w-[1800px] mx-auto px-6">
+          <button
+            type="button"
+            onClick={() => setIsHeaderCollapsed((v) => !v)}
+            aria-expanded={!isHeaderCollapsed}
+            aria-label={isHeaderCollapsed ? 'Mostrar filtros' : 'Ocultar filtros'}
+            className="absolute right-3 top-1.5 z-10 p-1.5 rounded-full text-secondary/30 hover:text-secondary/55 active:scale-95 transition-colors"
+          >
+            <ChevronDown
+              className={`w-3.5 h-3.5 transition-transform duration-300 ease-out ${
+                isHeaderCollapsed ? '' : 'rotate-180'
+              }`}
+            />
+          </button>
+
+          <AnimatePresence initial={false}>
+            {!isHeaderCollapsed && (
+              <motion.div
+                key="category-filters"
+                initial={{ height: 0, opacity: 0 }}
+                animate={{ height: 'auto', opacity: 1 }}
+                exit={{ height: 0, opacity: 0 }}
+                transition={{ duration: 0.34, ease: [0.22, 1, 0.36, 1] }}
+                className="overflow-hidden"
+              >
+                <div className="pt-3 pb-3 pr-8 text-center">
+                  <h1 className="text-[9vw] font-black tracking-tighter uppercase italic mb-2 leading-none">
+                    {category}
+                  </h1>
+
+                  {subcategories && subcategories.length > 0 && (
+                    <div className="mt-2">
+                      <div className="max-w-[280px] mx-auto">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMobileMenuOpen(true);
+                            setIsMobileLabelMenuOpen(false);
+                          }}
+                          className="w-full bg-accent-dark border border-secondary/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between group hover:border-primary/50 transition-all rounded-xl"
+                        >
+                          <span className="flex-1 text-center">
+                            {selectedSub
+                              ? subcategories.find((s) => s.id === selectedSub)?.name.toUpperCase()
+                              : 'TODAS LAS PIEZAS'}
+                          </span>
+                          <ChevronDown className="w-4 h-4 text-primary" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {shopLabels && shopLabels.length > 0 && (
+                    <div className="mt-2">
+                      <div className="max-w-[280px] mx-auto">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsMobileLabelMenuOpen(true);
+                            setIsMobileMenuOpen(false);
+                          }}
+                          className="w-full bg-accent-dark border border-secondary/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between rounded-xl"
+                        >
+                          <span className="flex-1 text-center">
+                            {selectedLabel
+                              ? shopLabels.find((l) => l.id === selectedLabel)?.name.toUpperCase()
+                              : 'TODAS LAS ETIQUETAS'}
+                          </span>
+                          <ChevronDown className="w-4 h-4 text-primary" />
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {isHeaderCollapsed && <div className="h-8" aria-hidden />}
+        </div>
+
+        {/* —— Desktop: siempre visible —— */}
+        <div className="hidden md:block max-w-[1800px] mx-auto px-6 lg:px-12 mb-20 text-center">
+          <h1 className="text-[10vw] font-black tracking-tighter uppercase italic mb-6 leading-none">
             {category}
           </h1>
 
           {subcategories && subcategories.length > 0 && (
-            <div className="mt-2 md:mt-12">
-              <div className="block md:hidden">
-                <div className="max-w-[280px] mx-auto">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileMenuOpen(true);
-                      setIsMobileLabelMenuOpen(false);
-                    }}
-                    className="w-full bg-accent-dark border border-secondary/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between group hover:border-primary/50 transition-all rounded-xl"
-                  >
-                    <span className="flex-1 text-center">
-                      {selectedSub ? subcategories.find(s => s.id === selectedSub)?.name.toUpperCase() : 'TODAS LAS PIEZAS'}
-                    </span>
-                    <ChevronDown className="w-4 h-4 text-primary" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="hidden md:flex flex-wrap justify-center gap-4">
+            <div className="mt-12">
+              <div className="flex flex-wrap justify-center gap-4">
                 <button
                   onClick={() => handleSubChange(null)}
                   className={`px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] border transition-all duration-300 rounded-full ${!selectedSub ? 'bg-primary border-primary text-white shadow-xl shadow-primary/20' : 'border-secondary/10 hover:border-secondary hover:translate-y-[-2px]'}`}
                 >
                   Todo
                 </button>
-                {subcategories.map(sub => (
+                {subcategories.map((sub) => (
                   <button
                     key={sub.id}
                     onClick={() => handleSubChange(sub.id)}
@@ -393,32 +470,11 @@ const CategoryPage: React.FC = () => {
           )}
 
           {shopLabels && shopLabels.length > 0 && (
-            <div className="mt-2 md:mt-10">
-              <p className="hidden md:block text-[9px] font-black uppercase tracking-[0.4em] text-secondary/40 mb-6 text-center">
+            <div className="mt-10">
+              <p className="text-[9px] font-black uppercase tracking-[0.4em] text-secondary/40 mb-6 text-center">
                 Filtrar por etiqueta
               </p>
-
-              <div className="block md:hidden">
-                <div className="max-w-[280px] mx-auto">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsMobileLabelMenuOpen(true);
-                      setIsMobileMenuOpen(false);
-                    }}
-                    className="w-full bg-accent-dark border border-secondary/10 px-4 py-2.5 text-[10px] font-black uppercase tracking-[0.3em] flex items-center justify-between rounded-xl"
-                  >
-                    <span className="flex-1 text-center">
-                      {selectedLabel
-                        ? shopLabels.find((l) => l.id === selectedLabel)?.name.toUpperCase()
-                        : 'TODAS LAS ETIQUETAS'}
-                    </span>
-                    <ChevronDown className="w-4 h-4 text-primary" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="hidden md:flex flex-wrap justify-center gap-3">
+              <div className="flex flex-wrap justify-center gap-3">
                 <button
                   type="button"
                   onClick={() => handleLabelChange(null)}

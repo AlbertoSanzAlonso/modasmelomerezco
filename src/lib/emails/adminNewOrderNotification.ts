@@ -240,7 +240,9 @@ export function buildAdminNewOrderEmailHtml(
 
       <div style="background: #f9f9f9; padding: 20px; border-radius: 8px; margin: 20px 0; font-size: 13px;">
         <h4 style="margin: 0 0 10px 0; text-transform: uppercase; font-size: 11px; color: #888;">
-          ${storePickup ? 'Dirección de facturación' : 'Dirección de envío'}
+          ${storePickup || (order.carrier || '').toLowerCase().includes('nacex')
+            ? 'Dirección de facturación'
+            : 'Dirección de envío'}
         </h4>
         ${
           storePickup

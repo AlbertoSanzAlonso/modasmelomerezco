@@ -264,11 +264,6 @@ const CheckoutPage = () => {
                     showPointSelector={false}
                     className="mb-0"
                   />
-                  {shippingOption === 'nacex_point' && (
-                    <p className="text-[10px] font-bold tracking-wide text-secondary/50 uppercase px-1">
-                      En el siguiente paso indicarás el código postal y elegirás el punto de recogida.
-                    </p>
-                  )}
                 </div>
               )}
 

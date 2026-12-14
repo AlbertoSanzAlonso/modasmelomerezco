@@ -147,17 +147,28 @@ const formatMessage = (text: string) => {
   });
 };
 
+const MOBILE_MQ = '(max-width: 767px)';
+
 export const AIChatAgent = () => {
   const { pathname } = useLocation();
   const { messages, isOpen, setIsOpen, addMessage } = useChatStore();
   const [inputValue, setInputValue] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
+
+  useEffect(() => {
+    const mq = window.matchMedia(MOBILE_MQ);
+    const sync = () => setIsMobile(mq.matches);
+    sync();
+    mq.addEventListener('change', sync);
+    return () => mq.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -169,7 +180,19 @@ export const AIChatAgent = () => {
     if (!isOpen) setIsExpanded(false);
   }, [isOpen]);
 
+  const isProductPage = pathname.startsWith('/producto/');
+  const hideOnProductMobile = isProductPage && isMobile;
+
+  useEffect(() => {
+    if (hideOnProductMobile && isOpen) setIsOpen(false);
+  }, [hideOnProductMobile, isOpen, setIsOpen]);
+
   if (pathname.startsWith('/admin') || pathname.startsWith('/cuenta')) {
+    return null;
+  }
+
+  // En ficha de producto móvil no tapar tallas/CTA con el FAB
+  if (hideOnProductMobile) {
     return null;
   }
 

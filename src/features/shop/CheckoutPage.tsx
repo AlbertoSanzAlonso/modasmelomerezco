@@ -188,31 +188,31 @@ const CheckoutPage = () => {
   const goBack = () => setStep((s) => Math.max(1, s - 1));
 
   return (
-    <div className="bg-accent min-h-screen pt-10 pb-36 lg:pb-32 text-secondary">
+    <div className="bg-accent min-h-screen pt-4 pb-28 md:pt-10 md:pb-36 lg:pb-32 text-secondary">
       <CheckoutSuccessModal show={showSuccessModal} onNavigate={navigate} />
 
-      <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-10 lg:mb-12">
-          <h1 className="text-4xl md:text-5xl font-black tracking-tighter uppercase italic shrink-0">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 md:gap-6 mb-4 md:mb-10 lg:mb-12">
+          <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black tracking-tighter uppercase italic shrink-0">
             Finalizar Pedido
           </h1>
 
           {/* Indicador de pasos */}
           <nav aria-label="Pasos del pedido" className="w-full md:max-w-md lg:max-w-lg md:ml-auto">
-            <ol className="flex items-center gap-2 sm:gap-4">
+            <ol className="flex items-center gap-1.5 sm:gap-4">
               {STEPS.map((s, index) => {
                 const active = step === s.id;
                 const done = step > s.id;
                 return (
-                  <li key={s.id} className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
+                  <li key={s.id} className="flex items-center gap-1.5 sm:gap-4 flex-1 min-w-0">
                     <button
                       type="button"
                       disabled={s.id > step}
                       onClick={() => s.id < step && setStep(s.id)}
-                      className={`flex items-center gap-2 min-w-0 ${s.id > step ? 'cursor-default' : 'cursor-pointer'}`}
+                      className={`flex items-center gap-1.5 sm:gap-2 min-w-0 ${s.id > step ? 'cursor-default' : 'cursor-pointer'}`}
                     >
                       <span
-                        className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-black ${
+                        className={`shrink-0 w-6 h-6 sm:w-8 sm:h-8 rounded-full flex items-center justify-center text-[9px] sm:text-[10px] font-black ${
                           active
                             ? 'bg-primary text-white'
                             : done
@@ -223,7 +223,7 @@ const CheckoutPage = () => {
                         {s.id}
                       </span>
                       <span
-                        className={`truncate text-[10px] font-black uppercase tracking-[0.2em] ${
+                        className={`truncate text-[9px] sm:text-[10px] font-black uppercase tracking-[0.15em] sm:tracking-[0.2em] ${
                           active ? 'text-secondary' : done ? 'text-secondary/70' : 'text-secondary/30'
                         }`}
                       >
@@ -240,7 +240,7 @@ const CheckoutPage = () => {
           </nav>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-20">
           <div className="lg:col-span-7 min-w-0">
             <form
               onSubmit={(e) => {
@@ -251,10 +251,10 @@ const CheckoutPage = () => {
                 }
                 handleSubmit(e);
               }}
-              className="space-y-8"
+              className="space-y-4 md:space-y-8"
             >
               {step === 1 && (
-                <div className="space-y-8 animate-in fade-in duration-300">
+                <div className="space-y-3 md:space-y-8 animate-in fade-in duration-300">
                   {!isAuthenticated && <CheckoutLoginPrompt />}
                   <ShippingMethodSelector
                     selectedOption={shippingOption}
@@ -354,14 +354,14 @@ const CheckoutPage = () => {
                 </div>
               )}
 
-              <div className="flex flex-col-reverse sm:flex-row gap-3 sm:gap-4 pt-2">
+              <div className="flex flex-col-reverse sm:flex-row gap-2 sm:gap-4 pt-1 md:pt-2">
                 {step > 1 ? (
                   <Button
                     type="button"
                     variant="outline"
                     size="lg"
                     onClick={goBack}
-                    className="sm:flex-1 py-5 text-sm font-black tracking-widest uppercase"
+                    className="sm:flex-1 py-3.5 md:py-5 text-sm font-black tracking-widest uppercase"
                   >
                     <ChevronLeft className="w-4 h-4 mr-1" /> Atrás
                   </Button>
@@ -374,7 +374,7 @@ const CheckoutPage = () => {
                     type="button"
                     size="lg"
                     onClick={goNext}
-                    className="sm:flex-1 py-5 text-sm font-black tracking-widest uppercase italic"
+                    className="sm:flex-1 py-3.5 md:py-5 text-sm font-black tracking-widest uppercase italic"
                   >
                     Continuar <ChevronRight className="w-4 h-4 ml-1" />
                   </Button>
@@ -383,7 +383,7 @@ const CheckoutPage = () => {
                     type="submit"
                     size="lg"
                     disabled={isSubmitting}
-                    className="sm:flex-1 py-5 text-sm font-black tracking-[0.2em] uppercase italic"
+                    className="sm:flex-1 py-3.5 md:py-5 text-sm font-black tracking-[0.2em] uppercase italic"
                   >
                     {isSubmitting ? 'Procesando...' : `Pagar ${formatEur(finalTotal)}`}
                   </Button>

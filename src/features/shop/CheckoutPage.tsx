@@ -188,55 +188,57 @@ const CheckoutPage = () => {
   const goBack = () => setStep((s) => Math.max(1, s - 1));
 
   return (
-    <div className="bg-accent min-h-screen pt-10 pb-28 lg:pb-32 text-secondary">
+    <div className="bg-accent min-h-screen pt-10 pb-36 lg:pb-32 text-secondary">
       <CheckoutSuccessModal show={showSuccessModal} onNavigate={navigate} />
 
       <div className="max-w-7xl mx-auto px-6 lg:px-8">
-        <h1 className="text-4xl md:text-5xl font-black tracking-tighter uppercase italic mb-8 lg:mb-12">
-          Finalizar Pedido
-        </h1>
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6 mb-10 lg:mb-12">
+          <h1 className="text-4xl md:text-5xl font-black tracking-tighter uppercase italic shrink-0">
+            Finalizar Pedido
+          </h1>
 
-        {/* Indicador de pasos */}
-        <nav aria-label="Pasos del pedido" className="mb-10 lg:mb-12">
-          <ol className="flex items-center gap-2 sm:gap-4">
-            {STEPS.map((s, index) => {
-              const active = step === s.id;
-              const done = step > s.id;
-              return (
-                <li key={s.id} className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
-                  <button
-                    type="button"
-                    disabled={s.id > step}
-                    onClick={() => s.id < step && setStep(s.id)}
-                    className={`flex items-center gap-2 min-w-0 ${s.id > step ? 'cursor-default' : 'cursor-pointer'}`}
-                  >
-                    <span
-                      className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-black ${
-                        active
-                          ? 'bg-primary text-white'
-                          : done
-                            ? 'bg-secondary text-white'
-                            : 'bg-secondary/10 text-secondary/40'
-                      }`}
+          {/* Indicador de pasos */}
+          <nav aria-label="Pasos del pedido" className="w-full md:max-w-md lg:max-w-lg md:ml-auto">
+            <ol className="flex items-center gap-2 sm:gap-4">
+              {STEPS.map((s, index) => {
+                const active = step === s.id;
+                const done = step > s.id;
+                return (
+                  <li key={s.id} className="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
+                    <button
+                      type="button"
+                      disabled={s.id > step}
+                      onClick={() => s.id < step && setStep(s.id)}
+                      className={`flex items-center gap-2 min-w-0 ${s.id > step ? 'cursor-default' : 'cursor-pointer'}`}
                     >
-                      {s.id}
-                    </span>
-                    <span
-                      className={`truncate text-[10px] font-black uppercase tracking-[0.2em] ${
-                        active ? 'text-secondary' : done ? 'text-secondary/70' : 'text-secondary/30'
-                      }`}
-                    >
-                      {s.label}
-                    </span>
-                  </button>
-                  {index < STEPS.length - 1 && (
-                    <div className={`hidden sm:block h-px flex-1 ${done ? 'bg-secondary/40' : 'bg-secondary/10'}`} />
-                  )}
-                </li>
-              );
-            })}
-          </ol>
-        </nav>
+                      <span
+                        className={`shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-[10px] font-black ${
+                          active
+                            ? 'bg-primary text-white'
+                            : done
+                              ? 'bg-secondary text-white'
+                              : 'bg-secondary/10 text-secondary/40'
+                        }`}
+                      >
+                        {s.id}
+                      </span>
+                      <span
+                        className={`truncate text-[10px] font-black uppercase tracking-[0.2em] ${
+                          active ? 'text-secondary' : done ? 'text-secondary/70' : 'text-secondary/30'
+                        }`}
+                      >
+                        {s.label}
+                      </span>
+                    </button>
+                    {index < STEPS.length - 1 && (
+                      <div className={`hidden sm:block h-px flex-1 ${done ? 'bg-secondary/40' : 'bg-secondary/10'}`} />
+                    )}
+                  </li>
+                );
+              })}
+            </ol>
+          </nav>
+        </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-20">
           <div className="lg:col-span-7 min-w-0">

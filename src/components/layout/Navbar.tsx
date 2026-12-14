@@ -124,15 +124,19 @@ export const Navbar: FC<NavbarProps> = ({ setIsCartOpen, isMenuOpen, setIsMenuOp
                 type="button"
                 onClick={() => setIsCartOpen(true)}
                 aria-label={`Abrir cesta de compra (${totalItems} artículos)`}
-                className="relative cursor-pointer group flex items-center gap-3 text-secondary"
+                className="cursor-pointer group flex items-center gap-3 text-secondary"
               >
-                <ShoppingBag className="w-5 h-5 group-hover:text-primary transition-colors" />
-                {totalItems > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 bg-primary text-white text-[8px] font-black rounded-full flex items-center justify-center lg:hidden animate-in zoom-in duration-300">
-                    {totalItems}
-                  </span>
-                )}
-                <span className="hidden md:block text-[10px] font-bold tracking-[0.3em] uppercase">Cesta ({totalItems})</span>
+                <span className="relative inline-flex">
+                  <ShoppingBag className="w-5 h-5 group-hover:text-primary transition-colors" />
+                  {totalItems > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-primary text-white text-[8px] font-black rounded-full flex items-center justify-center lg:hidden animate-in zoom-in duration-300">
+                      {totalItems}
+                    </span>
+                  )}
+                </span>
+                <span className="hidden lg:block text-[10px] font-bold tracking-[0.3em] uppercase">
+                  Cesta ({totalItems})
+                </span>
               </button>
             </div>
           </div>

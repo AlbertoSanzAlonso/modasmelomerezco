@@ -173,6 +173,13 @@ export const AIChatAgent = () => {
     return null;
   }
 
+  // En checkout el botón Continuar/Pagar queda abajo a la derecha: subir el FAB para no taparlo
+  const isCheckoutFlow =
+    pathname.startsWith('/checkout') ||
+    pathname.startsWith('/pagar') ||
+    pathname.startsWith('/confirmacion');
+  const fabCorner = isCheckoutFlow ? 'bottom-28 right-6' : 'bottom-6 right-6';
+
   const handleSend = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!inputValue.trim() || isLoading) return;
@@ -556,7 +563,7 @@ Para dudas de stock, que contacte por WhatsApp (685 011 494). NUNCA escribas enl
     <>
       <button
         onClick={() => setIsOpen(true)}
-        className={`fixed bottom-6 right-6 z-50 p-4 bg-primary text-white rounded-full shadow-lg transition-all duration-300 hover:scale-110 ${isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'}`}
+        className={`fixed ${fabCorner} z-50 p-4 bg-primary text-white rounded-full shadow-lg transition-all duration-300 hover:scale-110 ${isOpen ? 'scale-0 opacity-0 pointer-events-none' : 'scale-100 opacity-100'}`}
         aria-label="Abrir chat"
       >
         <MessageCircle className="w-7 h-7" />
@@ -569,7 +576,7 @@ Para dudas de stock, que contacte por WhatsApp (685 011 494). NUNCA escribas enl
           className={`fixed bg-white shadow-2xl overflow-hidden transition-all duration-300 transform origin-bottom-right flex flex-col border border-primary/10 ${
             isExpanded
               ? 'top-24 left-3 right-3 bottom-3 sm:left-4 sm:right-4 sm:bottom-4 z-[80] rounded-2xl w-auto h-auto max-h-none'
-              : 'bottom-6 right-6 z-50 w-[90vw] sm:w-[380px] rounded-3xl'
+              : `${fabCorner} z-50 w-[90vw] sm:w-[380px] rounded-3xl`
           }`}
           style={
             isExpanded

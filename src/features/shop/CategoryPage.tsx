@@ -1,5 +1,5 @@
 
-import React, { useState } from 'react';
+import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -301,8 +301,23 @@ const CategoryPage: React.FC = () => {
     `Descubre ${categoryTitle.toLowerCase()} en Modas Me lo Merezco. Moda para mujer con envío gratuito desde 50 €.`,
   );
 
+  const stickyHeaderRef = useRef<HTMLElement>(null);
+  const [stickyHeaderHeight, setStickyHeaderHeight] = useState(0);
+
+  useLayoutEffect(() => {
+    const el = stickyHeaderRef.current;
+    if (!el) return;
+
+    const syncHeight = () => setStickyHeaderHeight(el.offsetHeight);
+    syncHeight();
+
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [category, subcategories?.length, shopLabels?.length, selectedSub, selectedLabel]);
+
   return (
-    <div className="bg-accent min-h-screen pt-4 pb-24 md:pt-12 md:pb-32 text-secondary">
+    <div className="bg-accent min-h-screen pb-24 md:pt-12 md:pb-32 text-secondary">
       <SeoHelmet
         title={categoryTitle}
         description={categoryDescription}
@@ -326,14 +341,19 @@ const CategoryPage: React.FC = () => {
           ],
         }}
       />
-      <div className="max-w-[1800px] mx-auto px-6 lg:px-12">
-        <header className="mb-8 md:mb-20 text-center">
+
+      {/* Móvil: título + filtros fijos bajo el navbar; solo la rejilla hace scroll */}
+      <header
+        ref={stickyHeaderRef}
+        className="fixed top-20 inset-x-0 z-40 bg-accent/95 backdrop-blur-md border-b border-secondary/5 md:static md:z-auto md:bg-transparent md:backdrop-blur-none md:border-0"
+      >
+        <div className="max-w-[1800px] mx-auto px-6 lg:px-12 pt-3 pb-3 md:pt-0 md:pb-0 md:mb-20 text-center">
           <h1 className="text-[9vw] md:text-[10vw] font-black tracking-tighter uppercase italic mb-2 md:mb-6 leading-none">
             {category}
           </h1>
-          
+
           {subcategories && subcategories.length > 0 && (
-            <div className="mt-3 md:mt-12">
+            <div className="mt-2 md:mt-12">
               <div className="block md:hidden">
                 <div className="max-w-[280px] mx-auto">
                   <button
@@ -353,14 +373,14 @@ const CategoryPage: React.FC = () => {
               </div>
 
               <div className="hidden md:flex flex-wrap justify-center gap-4">
-                <button 
+                <button
                   onClick={() => handleSubChange(null)}
                   className={`px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] border transition-all duration-300 rounded-full ${!selectedSub ? 'bg-primary border-primary text-white shadow-xl shadow-primary/20' : 'border-secondary/10 hover:border-secondary hover:translate-y-[-2px]'}`}
                 >
                   Todo
                 </button>
                 {subcategories.map(sub => (
-                  <button 
+                  <button
                     key={sub.id}
                     onClick={() => handleSubChange(sub.id)}
                     className={`px-8 py-3 text-[10px] font-black uppercase tracking-[0.3em] border transition-all duration-300 rounded-full ${selectedSub === sub.id ? 'bg-primary border-primary text-white shadow-xl shadow-primary/20' : 'border-secondary/10 hover:border-secondary hover:translate-y-[-2px]'}`}
@@ -373,7 +393,7 @@ const CategoryPage: React.FC = () => {
           )}
 
           {shopLabels && shopLabels.length > 0 && (
-            <div className="mt-2.5 md:mt-10">
+            <div className="mt-2 md:mt-10">
               <p className="hidden md:block text-[9px] font-black uppercase tracking-[0.4em] text-secondary/40 mb-6 text-center">
                 Filtrar por etiqueta
               </p>
@@ -419,8 +439,13 @@ const CategoryPage: React.FC = () => {
               </div>
             </div>
           )}
-        </header>
+        </div>
+      </header>
 
+      {/* Espacio que ocupa el header fijo en móvil */}
+      <div className="md:hidden" style={{ height: stickyHeaderHeight }} aria-hidden />
+
+      <div className="max-w-[1800px] mx-auto px-6 lg:px-12 pt-4 md:pt-0">
         <MobileFilterSheet
           open={isMobileMenuOpen}
           title="Piezas"
@@ -465,13 +490,13 @@ const CategoryPage: React.FC = () => {
           <div className="space-y-12">
             <div className="flex flex-col items-center justify-center py-20">
               <motion.div
-                animate={{ 
+                animate={{
                   scale: [1, 1.15, 1.05, 1.3, 1],
                   rotate: [0, -5, 5, -5, 0],
                   opacity: [0.6, 1, 0.8, 1, 0.6]
                 }}
-                transition={{ 
-                  duration: 1.5, 
+                transition={{
+                  duration: 1.5,
                   repeat: Infinity,
                   ease: "easeInOut",
                   times: [0, 0.2, 0.4, 0.6, 1]
@@ -493,13 +518,13 @@ const CategoryPage: React.FC = () => {
           <div className="space-y-20 relative z-0">
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-16">
               {visibleProducts.map((product: Product, index: number) => (
-                <motion.div 
+                <motion.div
                   key={product.product_id}
                   id={`product-${product.product_id}`}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ 
-                    duration: 0.6, 
+                  transition={{
+                    duration: 0.6,
                     delay: (index % pageSize) * 0.05,
                     ease: [0.21, 0, 0.07, 1]
                   }}
@@ -512,7 +537,7 @@ const CategoryPage: React.FC = () => {
 
             {hasMore && (
               <div className="flex justify-center pt-12">
-                <button 
+                <button
                   onClick={() => setPage(prev => prev + 1)}
                   disabled={isFetching}
                   className="px-12 py-4 bg-transparent border-2 border-secondary text-secondary text-[10px] font-black uppercase tracking-[0.3em] hover:bg-secondary hover:text-white transition-all disabled:opacity-50 rounded-full"

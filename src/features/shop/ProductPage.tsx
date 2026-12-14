@@ -43,7 +43,31 @@ const ProductPage = () => {
   const [stockLimitNotice, setStockLimitNotice] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [activeMobileColorTooltip, setActiveMobileColorTooltip] = useState<string>('');
+  const [activeImage, setActiveImage] = useState(0);
+  const [galleryLayout, setGalleryLayout] = useState<{
+    ready: boolean;
+    isLandscape: boolean;
+    aspect?: string;
+  }>({ ready: false, isLandscape: false });
+  const [showFullscreen, setShowFullscreen] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
   const tooltipTimeoutRef = useRef<any>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const galleryTouchStartX = useRef<number | null>(null);
+  const galleryTouchStartY = useRef<number | null>(null);
+  const galleryDidSwipe = useRef(false);
+  const activeImageRef = useRef(0);
+  activeImageRef.current = activeImage;
+
+  const changeActiveImage = (next: number | ((prev: number) => number)) => {
+    const resolved = typeof next === 'function' ? next(activeImageRef.current) : next;
+    // Si el índice no cambia, no ocultar la foto: setActiveImage(mismo) no
+    // re-dispara el efecto de carga y la galería se quedaría en ready:false.
+    if (resolved === activeImageRef.current) return;
+    // Mantener el aspect anterior mientras carga para no hacer flash de tamaño
+    setGalleryLayout((prev) => ({ ...prev, ready: false }));
+    setActiveImage(resolved);
+  };
 
   useEffect(() => {
     setIsTouchDevice(window.matchMedia('(hover: none)').matches);
@@ -67,7 +91,9 @@ const ProductPage = () => {
     if (inStockColors.length === 1) {
       setSelectedColorId(Number(inStockColors[0].id));
     } else {
+      // Sin color válido para esa talla → foto por defecto (primera)
       setSelectedColorId(null);
+      changeActiveImage(0);
     }
   };
 
@@ -83,24 +109,6 @@ const ProductPage = () => {
         setActiveMobileColorTooltip('');
       }, 2500);
     }
-  };
-  const [activeImage, setActiveImage] = useState(0);
-  const [galleryLayout, setGalleryLayout] = useState<{
-    ready: boolean;
-    isLandscape: boolean;
-    aspect?: string;
-  }>({ ready: false, isLandscape: false });
-  const [showFullscreen, setShowFullscreen] = useState(false);
-  const [isZoomed, setIsZoomed] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const galleryTouchStartX = useRef<number | null>(null);
-  const galleryTouchStartY = useRef<number | null>(null);
-  const galleryDidSwipe = useRef(false);
-
-  const changeActiveImage = (next: number | ((prev: number) => number)) => {
-    // Mantener el aspect anterior mientras carga para no hacer flash de tamaño
-    setGalleryLayout((prev) => ({ ...prev, ready: false }));
-    setActiveImage(next);
   };
 
   // Auto-center the image when zooming in
@@ -237,12 +245,11 @@ const ProductPage = () => {
     if (nextColorId != null) setSelectedColorId(nextColorId);
   }, [product, searchParams]);
 
-  // Al elegir un color, mostrar la foto asociada (si existe)
+  // Al elegir un color, su foto; si no tiene o no hay color, la primera (por defecto)
   useEffect(() => {
     if (selectedColorId == null) return;
     const imageIdx = findImageIndexForColor(product?.image_color_ids, selectedColorId);
-    if (imageIdx < 0) return;
-    changeActiveImage(imageIdx);
+    changeActiveImage(imageIdx >= 0 ? imageIdx : 0);
   }, [selectedColorId, product?.image_color_ids, product?.product_id]);
 
   // Precargar dimensiones y solo revelar la foto cuando el aspect ya está aplicado

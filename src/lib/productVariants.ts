@@ -462,7 +462,7 @@ export function findImageIndexForColor(
   colorId: number
 ): number {
   if (!imageColorIds?.length || !Number.isInteger(colorId)) return -1;
-  return imageColorIds.findIndex((id) => id === colorId);
+  return imageColorIds.findIndex((id) => id != null && Number(id) === colorId);
 }
 
 /** Al guardar: si una talla tiene colores, quitar filas sin color_id de esa talla. */

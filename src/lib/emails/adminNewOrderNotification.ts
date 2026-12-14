@@ -107,13 +107,13 @@ export function buildApproveCancelRefundUrl(adminBaseUrl: string, orderId: strin
 }
 
 const DEFAULT_ADMIN_ORDER_EMAILS = [
-  'infobenalumox@gmail.com',
+  'modasmelomerezcoshop@gmail.com',
   'albertosanzdev@gmail.com',
 ] as const;
 
 /**
  * Destinatarios de avisos de pedido al admin.
- * Siempre incluye Isa + Alberto; ADMIN_ORDER_EMAIL puede añadir más (coma/punto-y-coma).
+ * Siempre incluye tienda + Alberto; ADMIN_ORDER_EMAIL puede añadir más (coma/punto-y-coma).
  */
 export function getAdminOrderNotifyEmails(): string[] {
   const configured = process.env.ADMIN_ORDER_EMAIL?.trim();

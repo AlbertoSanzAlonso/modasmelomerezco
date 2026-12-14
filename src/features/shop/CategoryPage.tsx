@@ -441,9 +441,6 @@ const CategoryPage: React.FC = () => {
 
         {shopLabels && shopLabels.length > 0 && (
           <div className="mt-10">
-            <p className="text-[9px] font-black uppercase tracking-[0.4em] text-secondary/40 mb-6 text-center">
-              Filtrar por etiqueta
-            </p>
             <div className="flex flex-wrap justify-center gap-3">
               <button
                 type="button"
@@ -474,8 +471,10 @@ const CategoryPage: React.FC = () => {
 
       {isPastHeader && (
         <div
-          className={`md:hidden fixed top-20 inset-x-0 z-40 h-8 border-b border-secondary/3 ${
-            isOverlayOpen ? '' : 'bg-accent/80 backdrop-blur-md'
+          className={`md:hidden fixed top-20 inset-x-0 z-40 h-8 -mt-px ${
+            isOverlayOpen
+              ? ''
+              : 'bg-accent/80 backdrop-blur-md border-b border-secondary/3'
           }`}
         >
           {!isOverlayOpen && (
@@ -498,7 +497,7 @@ const CategoryPage: React.FC = () => {
                 animate={{ height: 'auto', opacity: 1 }}
                 exit={{ height: 0, opacity: 0 }}
                 transition={FILTER_PANEL_TRANSITION}
-                className="absolute inset-x-0 top-0 z-10 overflow-hidden bg-accent/80 backdrop-blur-md border-b border-secondary/3"
+                className="absolute inset-x-0 top-0 z-10 overflow-hidden bg-accent/80 backdrop-blur-md border-b border-secondary/3 -mt-px pt-px"
               >
                 <div className="relative max-w-[1800px] mx-auto px-6 pt-3 pb-3 text-center">
                   {mobileFiltersBody}

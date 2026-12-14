@@ -41,8 +41,8 @@ const OffersPage: React.FC = () => {
         </header>
 
         {isLoading ? (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-16">
-            {Array.from({ length: 8 }).map((_, i) => (
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-6 lg:gap-x-8 gap-y-12 lg:gap-y-14">
+            {Array.from({ length: 10 }).map((_, i) => (
               <div key={i} className="aspect-3/4 bg-white/5 animate-pulse rounded-3xl" />
             ))}
           </div>
@@ -59,7 +59,7 @@ const OffersPage: React.FC = () => {
             </Link>
           </div>
         ) : (
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-16">
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-6 lg:gap-x-8 gap-y-12 lg:gap-y-14">
             {list.map((product, index) => (
               <motion.div
                 key={product.product_id}

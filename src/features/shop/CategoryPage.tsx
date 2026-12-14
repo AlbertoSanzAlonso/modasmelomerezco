@@ -578,8 +578,8 @@ const CategoryPage: React.FC = () => {
                 <img src="/assets/logo/logo-corona.png" alt="Cargando..." className="w-12 h-12 object-contain" />
               </motion.div>
             </div>
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-16">
-              {[1,2,3,4,5,6,7,8].map(i => <div key={i} className="aspect-3/4 bg-white/5 animate-pulse rounded-3xl" />)}
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-6 lg:gap-x-8 gap-y-12 lg:gap-y-14">
+              {[1,2,3,4,5,6,7,8,9,10].map(i => <div key={i} className="aspect-3/4 bg-white/5 animate-pulse rounded-3xl" />)}
             </div>
           </div>
         ) : showEmptyState ? (
@@ -588,7 +588,7 @@ const CategoryPage: React.FC = () => {
           </div>
         ) : (
           <div className="space-y-20 relative z-0">
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-16">
+            <div className="grid grid-cols-2 lg:grid-cols-5 gap-x-6 lg:gap-x-8 gap-y-12 lg:gap-y-14">
               {visibleProducts.map((product: Product, index: number) => (
                 <motion.div
                   key={product.product_id}

@@ -55,7 +55,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             <div className="grid grid-cols-1 md:grid-cols-2 gap-8 py-6 border-y border-(--border-main)">
               <div className="space-y-4">
                 <h4 className="text-[10px] font-black uppercase tracking-widest text-primary">
-                  {isStorePickup(order) ? 'Recogida' : 'Información de Envío'}
+                  {isStorePickup(order)
+                    ? 'Recogida'
+                    : order.carrier?.toLowerCase().includes('nacex')
+                      ? 'Facturación'
+                      : 'Información de Envío'}
                 </h4>
                 <div className="text-sm font-medium text-(--text-main)/70 space-y-1">
                   <p className="text-(--text-main) font-bold uppercase">{user?.name} {user?.surname}</p>

@@ -345,7 +345,7 @@ const CategoryPage: React.FC = () => {
       {/* Móvil: título + filtros fijos bajo el navbar; solo la rejilla hace scroll */}
       <header
         ref={stickyHeaderRef}
-        className="fixed top-20 inset-x-0 z-40 bg-accent/95 backdrop-blur-md border-b border-secondary/5 md:static md:z-auto md:bg-transparent md:backdrop-blur-none md:border-0"
+        className="fixed top-20 inset-x-0 z-40 bg-accent/80 backdrop-blur-md border-b border-secondary/3 md:static md:z-auto md:bg-transparent md:backdrop-blur-none md:border-0"
       >
         <div className="max-w-[1800px] mx-auto px-6 lg:px-12 pt-3 pb-3 md:pt-0 md:pb-0 md:mb-20 text-center">
           <h1 className="text-[9vw] md:text-[10vw] font-black tracking-tighter uppercase italic mb-2 md:mb-6 leading-none">

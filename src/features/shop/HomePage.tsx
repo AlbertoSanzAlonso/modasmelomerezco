@@ -29,10 +29,7 @@ const HomePage = () => {
 
   const { data: offerProducts, isLoading: isLoadingOffers } = useQuery({
     queryKey: ['products', 'on-offer'],
-    queryFn: async () => {
-      const offers = await api.products.getOnOffer(true);
-      return offers.slice(0, 8);
-    }
+    queryFn: () => api.products.getOnOffer(true),
   });
 
   // Restore scroll position
@@ -84,7 +81,7 @@ const HomePage = () => {
       />
 
       <OffersSection
-        products={offerProducts}
+        products={offerProducts?.slice(0, 8)}
         isLoading={isLoadingOffers}
       />
 

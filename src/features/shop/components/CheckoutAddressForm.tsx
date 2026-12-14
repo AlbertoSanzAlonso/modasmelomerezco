@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import { SHIPPING_PROVINCES, CITIES_BY_PROVINCE } from "@/constants/locations";
 
@@ -42,6 +42,8 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
   requireGuestContact = false,
   zipMunicipalities = [],
 }) => {
+  const [customCityMode, setCustomCityMode] = useState(false);
+
   const provinceCities =
     formData.province && CITIES_BY_PROVINCE[formData.province]
       ? CITIES_BY_PROVINCE[formData.province]
@@ -54,6 +56,18 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
 
   const citySelectOptions =
     zipMunicipalities.length > 0 ? zipMunicipalities : provinceCities;
+
+  // Al cambiar provincia/CP, volver al listado (salvo ciudad ya escrita fuera de la lista)
+  useEffect(() => {
+    setCustomCityMode(false);
+  }, [formData.province, formData.zip]);
+
+  const showCityTextInput =
+    !useCitySelect ||
+    customCityMode ||
+    (!!formData.city.trim() &&
+      formData.city !== 'otra' &&
+      !citySelectOptions.includes(formData.city));
 
   return (
     <section>
@@ -115,7 +129,10 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
             required
             className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary appearance-none"
             value={formData.province}
-            onChange={(e) => onProvinceChange(e.target.value)}
+            onChange={(e) => {
+              setCustomCityMode(false);
+              onProvinceChange(e.target.value);
+            }}
           >
             <option value="" disabled>PROVINCIA *</option>
             {SHIPPING_PROVINCES.map(prov => (
@@ -125,13 +142,47 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
         </div>
 
         <div className="relative space-y-1">
-          {useCitySelect ? (
+          {showCityTextInput ? (
+            <>
+              <input
+                type="text"
+                placeholder="CIUDAD / LOCALIDAD *"
+                required
+                autoFocus={customCityMode}
+                autoComplete="address-level2"
+                className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
+                value={formData.city === 'otra' ? '' : formData.city}
+                onChange={(e) => onCityChange(e.target.value)}
+              />
+              {useCitySelect && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCustomCityMode(false);
+                    onCityChange('');
+                  }}
+                  className="text-[10px] font-bold tracking-wide text-secondary/50 uppercase hover:text-primary transition-colors px-1"
+                >
+                  Elegir de la lista
+                </button>
+              )}
+            </>
+          ) : (
             <select
               required
               autoComplete="address-level2"
               className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary appearance-none"
               value={formData.city}
-              onChange={(e) => onCityChange(e.target.value)}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value === 'otra') {
+                  setCustomCityMode(true);
+                  onCityChange('');
+                  return;
+                }
+                setCustomCityMode(false);
+                onCityChange(value);
+              }}
             >
               <option value="" disabled>
                 {zipMunicipalities.length > 1 ? 'LOCALIDAD *' : 'CIUDAD *'}
@@ -141,22 +192,10 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
                   {city}
                 </option>
               ))}
-              {zipMunicipalities.length === 0 && (
-                <option value="otra">OTRA...</option>
-              )}
+              <option value="otra">OTRA...</option>
             </select>
-          ) : (
-            <input
-              type="text"
-              placeholder="CIUDAD / LOCALIDAD *"
-              required
-              autoComplete="address-level2"
-              className="w-full bg-gray-50 border border-gray-200 px-6 py-4 text-sm font-bold focus:border-primary outline-none text-secondary"
-              value={formData.city}
-              onChange={(e) => onCityChange(e.target.value)}
-            />
           )}
-          {zipMunicipalities.length > 1 && (
+          {zipMunicipalities.length > 1 && !showCityTextInput && (
             <p className="text-[10px] text-secondary/60 font-bold uppercase tracking-wide px-1">
               Este código postal tiene varias localidades: elige la correcta en el desplegable.
             </p>

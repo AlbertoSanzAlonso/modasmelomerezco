@@ -1,9 +1,11 @@
 import { type FC, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
+import { useQuery } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ShoppingBag, Search, Menu, X, User as UserIcon, Heart } from 'lucide-react';
 import { useAuthStore } from "@/store/useAuthStore";
 import { useCartStore } from "@/store/useCartStore";
+import { api } from '@/lib/api';
 import { SearchOverlay } from './SearchOverlay';
 
 const menuEase = [0.4, 0, 0.2, 1] as const;
@@ -56,6 +58,12 @@ export const Navbar: FC<NavbarProps> = ({ setIsCartOpen, isMenuOpen, setIsMenuOp
     }
   };
 
+  const { data: offerProducts } = useQuery({
+    queryKey: ['products', 'on-offer'],
+    queryFn: () => api.products.getOnOffer(true),
+  });
+  const hasOffers = (offerProducts?.length ?? 0) > 0;
+
   return (
     <>
       <SearchOverlay isOpen={isSearchOpen} onClose={() => setIsSearchOpen(false)} />
@@ -74,6 +82,14 @@ export const Navbar: FC<NavbarProps> = ({ setIsCartOpen, isMenuOpen, setIsMenuOp
               <Link to="/categoria/complementos" className="text-[10px] font-bold tracking-[0.3em] uppercase text-secondary hover:text-primary transition-colors whitespace-nowrap">Complementos</Link>
               <Link to="/categoria/calzado" className="text-[10px] font-bold tracking-[0.3em] uppercase text-secondary hover:text-primary transition-colors whitespace-nowrap">Calzado</Link>
               <Link to="/#novedades" className="text-[10px] font-bold tracking-[0.3em] uppercase text-secondary hover:text-primary transition-colors whitespace-nowrap">Novedades</Link>
+              {hasOffers && (
+                <Link
+                  to="/rebajas"
+                  className="text-[10px] font-black tracking-[0.3em] uppercase text-primary transition-all duration-300 hover:tracking-[0.4em] hover:opacity-80 whitespace-nowrap"
+                >
+                  Rebajas
+                </Link>
+              )}
             </div>
             <div className="shrink-0">
               <Link to="/" className="group flex flex-col items-center leading-none">
@@ -165,15 +181,24 @@ export const Navbar: FC<NavbarProps> = ({ setIsCartOpen, isMenuOpen, setIsMenuOp
                   { to: "/categoria/complementos", label: "Complementos" },
                   { to: "/categoria/calzado", label: "Calzado" },
                   { to: "/#novedades", label: "Novedades" },
+                  ...(hasOffers
+                    ? [{ to: "/rebajas", label: "Rebajas", accent: true as const }]
+                    : []),
                 ].map((item) => (
                   <div key={item.label}>
                     <Link 
                       to={item.to} 
                       onClick={(e) => { item.onClick?.(e); setIsMenuOpen(false); }}
-                      className="text-2xl font-light tracking-[0.25em] uppercase text-secondary transition-all inline-block group hover:text-primary"
+                      className={`text-2xl tracking-[0.25em] uppercase transition-all inline-block group ${
+                        'accent' in item && item.accent
+                          ? 'font-black text-primary hover:tracking-[0.35em] hover:opacity-80'
+                          : 'font-light text-secondary hover:text-primary'
+                      }`}
                     >
                       {item.label}
-                      <div className="h-px w-0 group-hover:w-full bg-primary transition-all duration-300" />
+                      {!('accent' in item && item.accent) && (
+                        <div className="h-px w-0 group-hover:w-full bg-primary transition-all duration-300" />
+                      )}
                     </Link>
                   </div>
                 ))}

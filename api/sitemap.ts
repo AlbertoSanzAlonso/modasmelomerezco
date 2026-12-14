@@ -18,6 +18,7 @@ const STATIC_PAGES: SitemapEntry[] = [
   { loc: '/categoria/complementos', changefreq: 'daily', priority: '0.9', lastmod: '2026-06-10' },
   { loc: '/categoria/bolsos', changefreq: 'daily', priority: '0.9', lastmod: '2026-06-10' },
   { loc: '/categoria/calzado', changefreq: 'daily', priority: '0.9', lastmod: '2026-08-31' },
+  { loc: '/rebajas', changefreq: 'daily', priority: '0.8', lastmod: '2026-12-14' },
   { loc: '/conocenos', changefreq: 'monthly', priority: '0.6', lastmod: '2026-06-10' },
   { loc: '/envios', changefreq: 'monthly', priority: '0.5', lastmod: '2026-06-10' },
   { loc: '/devoluciones', changefreq: 'monthly', priority: '0.5', lastmod: '2026-06-10' },

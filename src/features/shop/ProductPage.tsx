@@ -21,6 +21,7 @@ import {
   isProductSoldOut,
   getColorDisplayName,
   findImageIndexForColor,
+  getCartItemKey,
 } from '@/lib/productVariants';
 import { getProductPath, isProductUuid } from '@/lib/productSlug';
 import { formatEur, getProductCompareAtPrice, hasActiveOffer } from '@/lib/productOffer';
@@ -39,6 +40,7 @@ const ProductPage = () => {
   const [searchParams] = useSearchParams();
   const [selectedSize, setSelectedSize] = useState<string>('');
   const [selectedColorId, setSelectedColorId] = useState<number | null>(null);
+  const [stockLimitNotice, setStockLimitNotice] = useState(false);
   const [isTouchDevice, setIsTouchDevice] = useState(false);
   const [activeMobileColorTooltip, setActiveMobileColorTooltip] = useState<string>('');
   const tooltipTimeoutRef = useRef<any>(null);
@@ -54,6 +56,7 @@ const ProductPage = () => {
 
   const handleSizeSelect = (size: string, variants = product?.variants, colors: Color[] = product?.colors || []) => {
     setSelectedSize(size);
+    setStockLimitNotice(false);
     if (!variants) return;
 
     const stillAvailable =
@@ -70,6 +73,7 @@ const ProductPage = () => {
 
   const handleColorSelect = (colorId: number, colorName: string) => {
     setSelectedColorId(colorId);
+    setStockLimitNotice(false);
     if (isTouchDevice) {
       setActiveMobileColorTooltip(colorName);
       if (tooltipTimeoutRef.current) {
@@ -112,7 +116,7 @@ const ProductPage = () => {
   }, [showFullscreen, isZoomed]);
 
   const { user, isAuthenticated, setPendingFavorite } = useAuthStore();
-  const { addItem, openModal } = useCartStore();
+  const { addItem, openModal, items: cartItems } = useCartStore();
 
   const { data: product, isLoading } = useQuery({
     queryKey: ['product', id],
@@ -187,6 +191,7 @@ const ProductPage = () => {
   useEffect(() => {
     setSelectedSize('');
     setSelectedColorId(null);
+    setStockLimitNotice(false);
     setGalleryLayout({ ready: false, isLandscape: false });
     setActiveImage(0);
   }, [id]);
@@ -779,6 +784,7 @@ const ProductPage = () => {
                 </div>
               )}
 
+              <div className="space-y-2">
               <div className="flex gap-3 lg:gap-3">
                 <Button 
                   size="lg" 
@@ -812,7 +818,20 @@ const ProductPage = () => {
                       });
                       return;
                     }
-                    addItem(product, variant);
+                    const cartItemId = getCartItemKey(product.product_id, variant);
+                    const inCart = cartItems.find(
+                      (i) => getCartItemKey(i.product_id, i.selectedVariant) === cartItemId,
+                    );
+                    if (inCart && inCart.quantity >= variant.stock) {
+                      setStockLimitNotice(true);
+                      return;
+                    }
+                    const added = addItem(product, variant);
+                    if (!added) {
+                      setStockLimitNotice(true);
+                      return;
+                    }
+                    setStockLimitNotice(false);
                   }}
                 >
                   <ShoppingBag className="mr-2 h-5 w-5" /> Añadir a la Cesta
@@ -823,6 +842,12 @@ const ProductPage = () => {
                 >
                   <Heart className={`h-6 w-6 lg:h-5 lg:w-5 ${isFavorite ? 'fill-current' : 'group-hover:fill-current'}`} />
                 </button>
+              </div>
+              {stockLimitNotice && (
+                <p className="text-[9px] font-bold tracking-wide text-primary uppercase">
+                  No queda más stock de esta talla/color
+                </p>
+              )}
               </div>
               </>
               )}

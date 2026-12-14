@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { X, ShoppingBag, Trash2, Plus, Minus } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useCartStore } from "@/store/useCartStore";
@@ -24,6 +24,11 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
     total,
     appliedDiscount,
   } = useCartStore();
+  const [stockHints, setStockHints] = useState<Record<string, boolean>>({});
+
+  useEffect(() => {
+    if (!isOpen) setStockHints({});
+  }, [isOpen]);
 
   const totalUnits = items.reduce((sum, item) => sum + item.quantity, 0);
   const articlesLabel =
@@ -102,39 +107,55 @@ export const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => 
                             )}
                           </p>
                         </div>
-                        <div className="flex justify-between items-end">
-                          <div className="flex items-center border border-secondary/10 rounded-md overflow-hidden">
-                            <button 
-                              type="button"
-                              aria-label="Reducir cantidad"
-                              onClick={() => updateQuantity(cartItemId, Math.max(1, item.quantity - 1))}
-                              className="p-1 hover:bg-secondary/5 text-secondary/60"
-                            >
-                              <Minus className="w-3 h-3" />
-                            </button>
-                            <span className="w-8 text-center text-xs font-bold">{item.quantity}</span>
-                            <button 
-                              type="button"
-                              aria-label="Aumentar cantidad"
-                              disabled={atMaxStock}
-                              onClick={() => updateQuantity(cartItemId, item.quantity + 1)}
-                              className={`p-1 text-secondary/60 ${atMaxStock ? 'opacity-30 cursor-not-allowed' : 'hover:bg-secondary/5'}`}
-                            >
-                              <Plus className="w-3 h-3" />
-                            </button>
+                        <div className="space-y-2">
+                          <div className="flex justify-between items-end">
+                            <div className="flex items-center border border-secondary/10 rounded-md overflow-hidden">
+                              <button 
+                                type="button"
+                                aria-label="Reducir cantidad"
+                                onClick={() => {
+                                  updateQuantity(cartItemId, Math.max(1, item.quantity - 1));
+                                  setStockHints((prev) => ({ ...prev, [cartItemId]: false }));
+                                }}
+                                className="p-1 hover:bg-secondary/5 text-secondary/60"
+                              >
+                                <Minus className="w-3 h-3" />
+                              </button>
+                              <span className="w-8 text-center text-xs font-bold">{item.quantity}</span>
+                              <button 
+                                type="button"
+                                aria-label="Aumentar cantidad"
+                                onClick={() => {
+                                  const ok = updateQuantity(cartItemId, item.quantity + 1);
+                                  if (!ok || atMaxStock) {
+                                    setStockHints((prev) => ({ ...prev, [cartItemId]: true }));
+                                  } else {
+                                    setStockHints((prev) => ({ ...prev, [cartItemId]: false }));
+                                  }
+                                }}
+                                className={`p-1 text-secondary/60 ${atMaxStock ? 'opacity-40' : 'hover:bg-secondary/5'}`}
+                              >
+                                <Plus className="w-3 h-3" />
+                              </button>
+                            </div>
+                            <p className="font-bold text-sm text-secondary">
+                              {line.hasDiscount ? (
+                                <>
+                                  <span className="text-secondary/40 line-through text-xs mr-1">
+                                    {formatEur(line.original)}
+                                  </span>
+                                  {formatEur(line.discounted)}
+                                </>
+                              ) : (
+                                <>{formatEur(line.discounted)}</>
+                              )}
+                            </p>
                           </div>
-                          <p className="font-bold text-sm text-secondary">
-                            {line.hasDiscount ? (
-                              <>
-                                <span className="text-secondary/40 line-through text-xs mr-1">
-                                  {formatEur(line.original)}
-                                </span>
-                                {formatEur(line.discounted)}
-                              </>
-                            ) : (
-                              <>{formatEur(line.discounted)}</>
-                            )}
-                          </p>
+                          {stockHints[cartItemId] && (
+                            <p className="text-[9px] font-bold tracking-wide text-primary uppercase">
+                              No queda más stock de esta talla/color
+                            </p>
+                          )}
                         </div>
                       </div>
                     </div>

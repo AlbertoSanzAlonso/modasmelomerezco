@@ -53,6 +53,7 @@ const SubscriptionConfirmation = safeLazy(() => import("@/features/shop/Subscrip
 const UnsubscribePage = safeLazy(() => import("@/features/shop/UnsubscribePage"));
 const ConocenosPage = safeLazy(() => import("@/features/shop/ConocenosPage"));
 const SearchPage = safeLazy(() => import("@/features/shop/SearchPage"));
+const OffersPage = safeLazy(() => import("@/features/shop/OffersPage"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -160,6 +161,7 @@ function App() {
                   <Route path="/producto/:id" element={<ProductPage />} />
                   <Route path="/categoria/:category" element={<CategoryPage />} />
                   <Route path="/buscar" element={<SearchPage />} />
+                  <Route path="/rebajas" element={<OffersPage />} />
                   <Route path="/checkout" element={<CheckoutPage />} />
                   <Route path="/pagar/:orderId" element={<ResumePaymentPage />} />
                   <Route path="/pedido-confirmado" element={<PaymentConfirmationPage />} />

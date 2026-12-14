@@ -36,8 +36,8 @@ export const OffersSection: React.FC<OffersSectionProps> = ({
             <span className="text-primary font-black tracking-[0.4em] uppercase text-xs mb-4 block">Precio especial</span>
             <h2 className="text-4xl md:text-5xl font-black uppercase tracking-tighter italic text-secondary">Rebajas</h2>
           </div>
-          <Link to="/categoria/ropa" aria-label="Ver colección completa de rebajas" className="group flex items-center gap-2 text-xs font-bold tracking-[0.2em] uppercase border-b border-secondary/10 pb-1 text-secondary hover:text-primary transition-all">
-            Ver colección completa <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
+          <Link to="/rebajas" aria-label="Ver todas las rebajas" className="group flex items-center gap-2 text-xs font-bold tracking-[0.2em] uppercase border-b border-secondary/10 pb-1 text-secondary hover:text-primary transition-all">
+            Ver todas las rebajas <ChevronRight className="w-4 h-4 group-hover:translate-x-1 transition-transform" />
           </Link>
         </div>
 

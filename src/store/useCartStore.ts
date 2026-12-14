@@ -19,9 +19,11 @@ interface ModalConfig {
 
 interface CartStore {
   items: CartItem[];
-  addItem: (product: Product, variant: ProductVariant) => void;
+  /** `true` si se añadió; `false` si no hay stock o ya se alcanzó el máximo. */
+  addItem: (product: Product, variant: ProductVariant) => boolean;
   removeItem: (cartItemId: string) => void;
-  updateQuantity: (cartItemId: string, quantity: number) => void;
+  /** `true` si se actualizó; `false` si se intentó superar el stock. */
+  updateQuantity: (cartItemId: string, quantity: number) => boolean;
   clearCart: () => void;
   subtotal: number;
   discountAmount: number;
@@ -126,17 +128,7 @@ export const useCartStore = create<CartStore>()(
 
       addItem: (product, variant) => {
         const maxStock = Math.max(0, variant.stock ?? 0);
-        if (maxStock <= 0) {
-          set({
-            modalConfig: {
-              isOpen: true,
-              title: 'Sin stock',
-              message: 'Esta combinación no tiene unidades disponibles.',
-              type: 'warning',
-            },
-          });
-          return;
-        }
+        if (maxStock <= 0) return false;
 
         const items = get().items;
         const cartItemId = getCartItemKey(product.product_id, variant);
@@ -144,15 +136,7 @@ export const useCartStore = create<CartStore>()(
         const { appliedDiscount } = get();
 
         if (existingItem && existingItem.quantity >= maxStock) {
-          set({
-            modalConfig: {
-              isOpen: true,
-              title: 'Stock insuficiente',
-              message: `Solo hay ${maxStock} unidad${maxStock === 1 ? '' : 'es'} disponibles de este artículo.`,
-              type: 'warning',
-            },
-          });
-          return;
+          return false;
         }
 
         let updatedItems: CartItem[];
@@ -182,6 +166,7 @@ export const useCartStore = create<CartStore>()(
         if (appliedDiscount) {
           void get().revalidateDiscount();
         }
+        return true;
       },
 
       removeItem: (cartItemId) => {
@@ -199,26 +184,20 @@ export const useCartStore = create<CartStore>()(
       updateQuantity: (cartItemId, quantity) => {
         const { appliedDiscount, items } = get();
         const target = items.find((i) => getItemKey(i) === cartItemId);
-        if (!target) return;
+        if (!target) return false;
 
         const maxStock = Math.max(0, target.selectedVariant.stock ?? 0);
-        const nextQty = Math.min(Math.max(1, quantity), maxStock || 1);
         if (maxStock > 0 && quantity > maxStock) {
-          set({
-            modalConfig: {
-              isOpen: true,
-              title: 'Stock insuficiente',
-              message: `Solo hay ${maxStock} unidad${maxStock === 1 ? '' : 'es'} disponibles de este artículo.`,
-              type: 'warning',
-            },
-          });
+          return false;
         }
 
+        const nextQty = Math.min(Math.max(1, quantity), maxStock || 1);
         const updatedItems = items.map((i) =>
           getItemKey(i) === cartItemId ? { ...i, quantity: nextQty } : i
         );
         const totals = syncTotals(updatedItems, appliedDiscount);
         set({ items: updatedItems, ...totals });
+        return true;
       },
 
       clearCart: () => {

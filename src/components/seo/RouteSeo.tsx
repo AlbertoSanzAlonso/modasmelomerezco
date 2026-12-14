@@ -40,6 +40,11 @@ const STATIC_PAGES: Record<
     description:
       'Calzado de mujer: zapatos, sandalias y más. Estilo y comodidad en Modas Me lo Merezco. Envío gratuito desde 50 €.',
   },
+  '/rebajas': {
+    title: 'Rebajas',
+    description:
+      'Piezas en oferta en Modas Me lo Merezco. Aprovecha los precios especiales de la temporada. Envío gratuito desde 50 €.',
+  },
   '/conocenos': {
     title: 'Conócenos',
     description:

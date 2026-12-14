@@ -83,7 +83,7 @@ export const HeroSection: React.FC = () => {
             height={960}
             fetchPriority="high"
             decoding="async"
-            className="w-[85vw] md:w-[60vw] max-w-4xl h-auto mx-auto drop-shadow-2xl animate-float md:-mt-32"
+            className="w-[85vw] md:w-[60vw] max-w-4xl h-auto mx-auto drop-shadow-2xl animate-float -mt-12 md:-mt-32"
             style={{ filter: 'drop-shadow(0 0 30px rgba(0,0,0,0.3))' }}
           />
         </div>

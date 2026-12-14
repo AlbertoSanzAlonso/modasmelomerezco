@@ -356,37 +356,31 @@ export const NacexPointSelector: React.FC<NacexPointSelectorProps> = ({
   const hasSelection = Boolean(selectedPoint);
   const zipReady = Boolean(zipCode && zipCode.length >= 5);
 
+  const label = !zipReady
+    ? 'Introduce el CP'
+    : hasSelection
+      ? selectedPointLabel(selectedPoint)
+      : 'Elegir punto Nacex';
+
   return (
     <>
-      <div className={className}>
+      <div className={`min-w-0 ${className}`.trim()}>
         <button
           type="button"
           onClick={() => setModalOpen(true)}
           disabled={!zipReady}
-          className={`w-full text-left px-3 py-2.5 md:px-4 md:py-3 rounded-lg md:rounded-xl border transition-all flex items-center gap-2.5 md:gap-3 ${
+          title={hasSelection ? selectedPointLabel(selectedPoint) : undefined}
+          className={`w-full h-full text-left px-3 py-2.5 md:px-6 md:py-4 border transition-all flex items-center gap-2 ${
             hasSelection
               ? 'bg-primary/5 border-primary'
               : 'bg-gray-50 border-gray-200 hover:border-primary/40'
           } ${!zipReady ? 'opacity-50 cursor-not-allowed' : ''}`}
         >
-          <div className="bg-primary/10 p-2 rounded-lg shrink-0">
-            <MapPin className="text-primary w-4 h-4" />
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="text-[10px] md:text-[11px] font-black uppercase tracking-widest text-secondary leading-none">
-              {hasSelection ? 'Punto Nacex seleccionado' : 'Elegir Punto Nacex'}
-            </p>
-            <p className="text-[9px] md:text-[10px] text-secondary/50 uppercase tracking-widest mt-1 font-bold truncate">
-              {!zipReady
-                ? 'Introduce el código postal primero'
-                : hasSelection
-                  ? selectedPointLabel(selectedPoint)
-                  : zipCode
-                    ? `Buscar cerca de ${zipCode}`
-                    : 'Selecciona un punto de recogida'}
-            </p>
-          </div>
-          <ChevronRight className="w-4 h-4 text-secondary/30 shrink-0" />
+          <MapPin className="text-primary w-3.5 h-3.5 md:w-4 md:h-4 shrink-0" />
+          <span className="min-w-0 flex-1 text-[10px] md:text-xs font-black uppercase tracking-widest text-secondary truncate">
+            {label}
+          </span>
+          <ChevronRight className="w-3.5 h-3.5 md:w-4 md:h-4 text-secondary/30 shrink-0" />
         </button>
       </div>
 

@@ -246,30 +246,35 @@ export const CheckoutAddressForm: React.FC<CheckoutAddressFormProps> = ({
         />
 
         {needsZip && (
-          <div className="col-span-2 relative">
-            <input
-              type="text"
-              id="checkout-zip"
-              name="postal-code"
-              inputMode="numeric"
-              placeholder="CÓDIGO POSTAL *"
-              required
-              maxLength={5}
-              autoComplete="shipping postal-code"
-              className={fieldClass}
-              value={formData.zip}
-              onChange={(e) => patchField({ zip: e.target.value.replace(/\D/g, '') })}
-              onInput={(e) =>
-                patchField({ zip: (e.target as HTMLInputElement).value.replace(/\D/g, '') })
-              }
-            />
-            {isLocating && (
-              <Loader2 className="w-4 h-4 animate-spin text-primary absolute right-3 md:right-4 top-1/2 -translate-y-1/2" />
-            )}
+          <div
+            className={`col-span-2 relative ${
+              afterZip ? 'grid grid-cols-[minmax(0,7.5rem)_1fr] md:grid-cols-[minmax(0,9rem)_1fr] gap-2 md:gap-3' : ''
+            }`}
+          >
+            <div className="relative min-w-0">
+              <input
+                type="text"
+                id="checkout-zip"
+                name="postal-code"
+                inputMode="numeric"
+                placeholder="CÓDIGO POSTAL *"
+                required
+                maxLength={5}
+                autoComplete="shipping postal-code"
+                className={fieldClass}
+                value={formData.zip}
+                onChange={(e) => patchField({ zip: e.target.value.replace(/\D/g, '') })}
+                onInput={(e) =>
+                  patchField({ zip: (e.target as HTMLInputElement).value.replace(/\D/g, '') })
+                }
+              />
+              {isLocating && (
+                <Loader2 className="w-4 h-4 animate-spin text-primary absolute right-3 md:right-4 top-1/2 -translate-y-1/2" />
+              )}
+            </div>
+            {afterZip}
           </div>
         )}
-
-        {afterZip && <div className="col-span-2">{afterZip}</div>}
 
         {needsFullAddress && (
           <>

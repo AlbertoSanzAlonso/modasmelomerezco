@@ -64,8 +64,10 @@ export const generateInvoicePDF = async (order: Order, user: { name?: string; su
   
   doc.setFontSize(10);
   doc.setFont('helvetica', 'bold');
+  const addressIsBilling =
+    isStorePickup(order) || (order.carrier || '').toLowerCase().includes('nacex');
   doc.text(
-    isStorePickup(order) ? 'DIRECCIÓN DE FACTURACIÓN:' : 'INFORMACIÓN DE ENVÍO:',
+    addressIsBilling ? 'DIRECCIÓN DE FACTURACIÓN:' : 'INFORMACIÓN DE ENVÍO:',
     20,
     startY + 45
   );

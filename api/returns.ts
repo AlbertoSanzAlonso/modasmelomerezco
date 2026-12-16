@@ -224,11 +224,12 @@ async function handleGet(
         ? await decideReturn(supabase, orderId, returnId, true, '')
         : await decideReturn(supabase, orderId, returnId, false, 'Rechazada desde el email');
 
-    res.status(result.ok ? 200 : 400).setHeader('Content-Type', 'text/html; charset=utf-8');
-    if (!result.ok) {
+    if (result.ok === false) {
+      res.status(400).setHeader('Content-Type', 'text/html; charset=utf-8');
       res.send(htmlPage('No se pudo completar', result.error, false));
       return;
     }
+    res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(
       htmlPage(
         action === 'approve' ? 'Devolución aprobada' : 'Devolución rechazada',
@@ -358,7 +359,7 @@ async function handleCreate(
   }
 
   const validated = validateReturnItems(order, Array.isArray(itemsRaw) ? (itemsRaw as any[]) : []);
-  if (!validated.ok) {
+  if (validated.ok === false) {
     return { ok: false, status: 400, message: validated.error };
   }
 
@@ -470,7 +471,7 @@ async function handleSetDropoffAndLabel(
     shopZip: point.zip,
   });
 
-  if (!shipment.ok) {
+  if (shipment.ok === false) {
     return { ok: false, status: 502, message: shipment.error };
   }
 
@@ -579,7 +580,7 @@ async function handleRefundReturn(
   }
 
   const refund = await refundViaRedsys({ redsysOrder, amountEuros: amount });
-  if (!refund.ok) {
+  if (refund.ok === false) {
     return { ok: false, status: 502, message: refund.error };
   }
 

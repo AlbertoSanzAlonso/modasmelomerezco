@@ -707,13 +707,17 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   // Acciones de cliente con token
   if (action === 'create') {
     const result = await handleCreate(supabase, body as Record<string, unknown>);
-    if (!result.ok) return res.status(result.status).json({ ok: false, message: result.message });
+    if (result.ok === false) {
+      return res.status(result.status).json({ ok: false, message: result.message });
+    }
     return res.status(200).json(result);
   }
 
   if (action === 'set-dropoff') {
     const result = await handleSetDropoffAndLabel(supabase, body as Record<string, unknown>);
-    if (!result.ok) return res.status(result.status).json({ ok: false, message: result.message });
+    if (result.ok === false) {
+      return res.status(result.status).json({ ok: false, message: result.message });
+    }
     return res.status(200).json(result);
   }
 
@@ -721,13 +725,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   const adminActions = new Set(['approve', 'reject', 'mark-received', 'refund', 'list']);
   if (adminActions.has(action)) {
     const auth = await requireAdmin(req);
-    if (!auth.ok) {
+    if (auth.ok === false) {
       return res.status(auth.status).json({ ok: false, message: auth.message });
     }
 
     if (action === 'list') {
       const result = await handleAdminList(supabase, String((body as any).orderId || '').trim());
-      if (!result.ok) return res.status(result.status).json({ ok: false, message: result.message });
+      if (result.ok === false) {
+        return res.status(result.status).json({ ok: false, message: result.message });
+      }
       return res.status(200).json(result);
     }
 
@@ -736,19 +742,25 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       const returnId = String((body as any).returnId || '').trim();
       const notes = String((body as any).adminNotes || '').trim();
       const result = await decideReturn(supabase, orderId, returnId, action === 'approve', notes);
-      if (!result.ok) return res.status(400).json({ ok: false, message: result.error });
+      if (result.ok === false) {
+        return res.status(400).json({ ok: false, message: result.error });
+      }
       return res.status(200).json(result);
     }
 
     if (action === 'mark-received') {
       const result = await handleMarkReceived(supabase, body as Record<string, unknown>);
-      if (!result.ok) return res.status(result.status).json({ ok: false, message: result.message });
+      if (result.ok === false) {
+        return res.status(result.status).json({ ok: false, message: result.message });
+      }
       return res.status(200).json(result);
     }
 
     if (action === 'refund') {
       const result = await handleRefundReturn(supabase, body as Record<string, unknown>);
-      if (!result.ok) return res.status(result.status).json({ ok: false, message: result.message });
+      if (result.ok === false) {
+        return res.status(result.status).json({ ok: false, message: result.message });
+      }
       return res.status(200).json(result);
     }
   }

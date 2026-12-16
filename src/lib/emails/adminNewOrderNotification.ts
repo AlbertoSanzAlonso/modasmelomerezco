@@ -8,6 +8,7 @@ import {
   buildOrderItemsEmailTableHead,
   buildOrderTotalsEmailHtml,
 } from '../orderEmailHtml.js';
+import { buildReturnCtaBlock } from '../returnTokens.js';
 
 const LOGO_URL = 'https://www.modasmelomerezco.es/logo.png';
 const ADMIN_ACTION_TOKEN_TTL_SEC = 7 * 24 * 60 * 60; // 7 días
@@ -429,6 +430,7 @@ export async function sendCustomerOrderConfirmationEmail(
           Solo disponible mientras el pedido no se haya enviado.
         </p>
       </div>
+      ${buildReturnCtaBlock(siteUrl, order.order_id, false)}
       <hr style="border: 0; border-top: 1px solid #eee; margin: 30px 0;" />
       <p style="font-size: 11px; color: #999; text-align: center;">Si tienes alguna pregunta, simplemente responde a este email. Gracias por confiar en nosotros.</p>
     </div>

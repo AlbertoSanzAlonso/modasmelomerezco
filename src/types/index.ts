@@ -203,6 +203,60 @@ export interface Order {
   created_at: string;
 }
 
+/** Estado de una solicitud de devolución post-venta. */
+export type ReturnRequestStatus =
+  | 'requested'
+  | 'approved'
+  | 'rejected'
+  | 'label_ready'
+  | 'in_transit'
+  | 'received'
+  | 'refunded'
+  | 'cancelled';
+
+export type ReturnReason = 'size' | 'dislike' | 'defect' | 'other';
+
+export interface ReturnDropoffPoint {
+  id: string;
+  name: string;
+  address: string;
+  city: string;
+  zip: string;
+}
+
+export interface ReturnRequestItem {
+  id?: number;
+  return_request_id?: string;
+  product_id?: string | null;
+  variant_id?: number | null;
+  name: string;
+  size?: string | null;
+  color?: string | null;
+  quantity: number;
+  unit_price: number;
+  image_url?: string | null;
+}
+
+export interface ReturnRequest {
+  id: string;
+  order_id: string;
+  status: ReturnRequestStatus;
+  reason: string;
+  customer_notes?: string | null;
+  admin_notes?: string | null;
+  nacex_tracking?: string | null;
+  nacex_label_key?: string | null;
+  dropoff_point?: ReturnDropoffPoint | null;
+  refund_amount?: number | null;
+  requested_at: string;
+  decided_at?: string | null;
+  received_at?: string | null;
+  refunded_at?: string | null;
+  created_at?: string;
+  updated_at?: string;
+  items?: ReturnRequestItem[];
+}
+
 export interface Address {
   shipping_address_id?: number;
   location_id?: number; // FK to master dataset

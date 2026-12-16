@@ -1,5 +1,6 @@
 import React from 'react';
-import { Undo2, X } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { RefreshCcw, Undo2, X } from 'lucide-react';
 import { ScrollArea } from '@/components/ui/ScrollArea';
 import type { Order, Customer } from '@/types';
 import { OrderLinePricing } from '@/components/orders/OrderLinePricing';
@@ -12,6 +13,7 @@ import {
   isStorePickup,
 } from '@/lib/orderFulfillment';
 import { canCustomerRequestCancel, hasCancelRequestPending } from '@/lib/orderCancel';
+import { canCustomerRequestReturn } from '@/lib/orderReturn';
 
 interface OrderDetailsModalProps {
   order: Order;
@@ -30,6 +32,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
 }) => {
   const canCancel = canCustomerRequestCancel(order);
   const pendingCancel = hasCancelRequestPending(order);
+  const canReturn = canCustomerRequestReturn(order);
 
   return (
     <div className="fixed inset-0 z-100 flex items-center justify-center p-6 bg-black/70 backdrop-blur-sm">
@@ -155,6 +158,26 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       ? 'Enviando…'
                       : 'Solicitar cancelación y devolución'}
                 </button>
+              </div>
+            )}
+
+            {canReturn && (
+              <div className="bg-primary/5 border border-primary/20 p-6 rounded-2xl space-y-4">
+                <h4 className="text-[10px] font-black uppercase tracking-widest text-primary">
+                  Devolución post-venta
+                </h4>
+                <p className="text-xs text-(--text-main)/60 font-medium leading-relaxed">
+                  Elige los artículos y el motivo. La tienda evaluará la solicitud; si la aprueba,
+                  generarás la etiqueta Nacex. El reembolso se hace cuando confirmen la recepción.
+                </p>
+                <Link
+                  to={`/devolver/${encodeURIComponent(order.order_id)}`}
+                  onClick={onClose}
+                  className="w-full flex items-center justify-center gap-2 py-4 bg-secondary text-white text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-primary transition-all"
+                >
+                  <RefreshCcw className="w-4 h-4" />
+                  Solicitar devolución
+                </Link>
               </div>
             )}
           </div>

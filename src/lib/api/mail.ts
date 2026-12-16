@@ -4,8 +4,9 @@ import {
   buildOrderItemsEmailTableHead,
   buildOrderTotalsEmailHtml,
 } from '@/lib/orderEmailHtml';
-import { SITE_LOGO } from '@/lib/seo/constants';
+import { SITE_LOGO, SITE_URL } from '@/lib/seo/constants';
 import { isStorePickup } from '@/lib/orderFulfillment';
+import { buildReturnCtaHtml, buildReturnPagePath } from '@/lib/returnLinks';
 
 export interface SendEmailParams {
   to: string;
@@ -228,10 +229,22 @@ export const mailApi = {
               </a>
             ` : ''}
           </div>
+          ${buildReturnCtaHtml({
+            href: `${SITE_URL}${buildReturnPagePath(order.order_id)}`,
+            emphasize: true,
+          })}
         ` : ''}
+        ${
+          newStatus === 'Delivered' && !pickupDone
+            ? buildReturnCtaHtml({
+                href: `${SITE_URL}${buildReturnPagePath(order.order_id)}`,
+                emphasize: true,
+              })
+            : ''
+        }
         
         <div style="margin-top: 30px; text-align: center;">
-          <a href="https://modasmelomerezco.es/cuenta/pedidos" style="background: #000; color: #fff; padding: 15px 25px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px;">
+          <a href="https://www.modasmelomerezco.es/cuenta/pedidos" style="background: #000; color: #fff; padding: 15px 25px; text-decoration: none; border-radius: 5px; font-weight: bold; display: inline-block; text-transform: uppercase; letter-spacing: 1px;">
             Ver mis pedidos
           </a>
         </div>

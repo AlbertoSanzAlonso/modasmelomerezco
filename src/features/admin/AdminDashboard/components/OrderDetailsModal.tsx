@@ -19,6 +19,7 @@ import { ScrollArea } from '@/components/ui/ScrollArea';
 import { useCartStore } from '@/store/useCartStore';
 import { toDisplayImageUrl } from '@/lib/mediaUrl';
 import { NacexLabelPreview, NacexShipmentStatusPanel } from './NacexShipmentStatus';
+import { OrderReturnPanel } from './OrderReturnPanel';
 
 interface OrderDetailsModalProps {
   order: Order;
@@ -277,10 +278,20 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
             </div>
           </div>
 
+          <div className="space-y-6">
+            <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">
+              Devoluciones post-venta
+            </h4>
+            <OrderReturnPanel
+              order={order}
+              onOrderUpdated={(updated) => onRefunded?.(updated)}
+            />
+          </div>
+
           {(canRefund || alreadyRefunded) && (
             <div className="space-y-6">
               <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-primary">
-                Devolución
+                Cancelación / reembolso total
               </h4>
               <div className="bg-red-500/5 p-6 border border-red-500/20 rounded-2xl space-y-4">
                 {alreadyRefunded ? (
@@ -291,12 +302,12 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                   <>
                     {order.cancel_requested_at && (
                       <p className="text-[9px] font-black uppercase tracking-widest text-yellow-600">
-                        El cliente ha solicitado cancelar este pedido
+                        El cliente ha solicitado cancelar este pedido (pre-envío)
                       </p>
                     )}
                     <p className="text-xs text-gray-500 font-bold leading-relaxed">
-                      Devuelve el importe total ({Number(order.total_amount || 0).toFixed(2)}€) al cliente a través de Redsys.
-                      Más adelante ampliaremos el módulo de devoluciones (parciales, stock, etc.).
+                      Reembolso total del pedido ({Number(order.total_amount || 0).toFixed(2)}€) vía Redsys.
+                      Para devoluciones parciales post-venta, usa el panel de arriba tras confirmar recepción.
                     </p>
                     {!hasRedsysRef && (
                       <p className="text-[9px] font-black uppercase tracking-widest text-yellow-600">
@@ -311,7 +322,7 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       disabled={refunding || !hasRedsysRef}
                     >
                       <Undo2 className="w-4 h-4 mr-2" />
-                      {refunding ? 'DEVOLVIENDO…' : 'DEVOLVER DINERO (REDSYS)'}
+                      {refunding ? 'DEVOLVIENDO…' : 'DEVOLVER DINERO TOTAL (REDSYS)'}
                     </Button>
                   </>
                 )}

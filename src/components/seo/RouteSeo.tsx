@@ -85,6 +85,7 @@ const NOINDEX_PATHS = [
   '/confirmar-suscripcion',
   '/desuscribir',
   '/favoritos',
+  '/devolver',
 ];
 
 const HOME_JSON_LD = [

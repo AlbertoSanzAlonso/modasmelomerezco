@@ -1,4 +1,5 @@
 import type { FC } from 'react';
+import { Link } from 'react-router-dom';
 import { RefreshCcw, ClipboardList, Package, CreditCard, AlertCircle } from 'lucide-react';
 
 const ReturnsPage: FC = () => {
@@ -44,19 +45,32 @@ const ReturnsPage: FC = () => {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
               <div className="space-y-6">
                 <p className="text-white/80 leading-relaxed">
-                  Puedes gestionarlo fácilmente desde tu área personal:
+                  Puedes gestionarlo desde el email del pedido o desde tu cuenta:
                 </p>
                 <ol className="list-decimal pl-6 space-y-4 text-white/70 text-sm">
-                  <li>Accede a <span className="text-white font-medium">“Mi cuenta”</span>.</li>
-                  <li>Entra en <span className="text-white font-medium">“Pedidos”</span>.</li>
-                  <li>Localiza el formulario de devolución debajo del listado.</li>
-                  <li>Rellena los datos indicando el pedido y motivo.</li>
+                  <li>
+                    Entra en{' '}
+                    <Link to="/cuenta/pedidos" className="text-white font-medium underline underline-offset-2">
+                      Mis pedidos
+                    </Link>{' '}
+                    o pulsa <span className="text-white font-medium">«Devolver pedido»</span> en el email.
+                  </li>
+                  <li>Selecciona los artículos, la cantidad y el motivo.</li>
+                  <li>Esperamos la aprobación de la tienda (te avisamos por email).</li>
+                  <li>Si se aprueba, eliges un punto Nacex y descargas la etiqueta de devolución.</li>
+                  <li>Cuando recibamos el paquete, te reembolsaremos el importe de los artículos.</li>
                 </ol>
               </div>
-              <div className="bg-white/5 p-8 border border-white/10 flex flex-col justify-center">
+              <div className="bg-white/5 p-8 border border-white/10 flex flex-col justify-center gap-4">
                 <p className="text-sm italic text-white/60">
-                  "Una vez recibida tu solicitud, nos pondremos en contacto contigo lo antes posible para indicarte los siguientes pasos."
+                  "Revisamos cada solicitud. El reembolso se realiza solo tras confirmar la recepción de los artículos."
                 </p>
+                <Link
+                  to="/cuenta/pedidos"
+                  className="inline-block text-center px-6 py-3 bg-primary text-white text-[10px] font-black uppercase tracking-widest"
+                >
+                  Ir a mis pedidos
+                </Link>
               </div>
             </div>
           </section>
@@ -79,7 +93,8 @@ const ReturnsPage: FC = () => {
                 <h2 className="text-lg font-bold tracking-widest uppercase text-secondary">Reembolsos</h2>
               </div>
               <p className="text-secondary/80 text-sm leading-relaxed">
-                Realizaremos el reembolso utilizando el mismo método de pago empleado en la compra. Los gastos de envío originales no serán reembolsados.
+                El reembolso se hace cuando confirmemos la recepción de los artículos, con el mismo método de pago
+                de la compra. Los gastos de envío originales no se reembolsan (salvo producto defectuoso).
               </p>
             </section>
           </div>

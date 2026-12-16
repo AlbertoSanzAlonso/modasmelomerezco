@@ -47,6 +47,8 @@ const PrivacyPolicyPage = safeLazy(() => import("@/features/shop/PrivacyPolicyPa
 const TermsPage = safeLazy(() => import("@/features/shop/TermsPage"));
 const ShippingPage = safeLazy(() => import("@/features/shop/ShippingPage"));
 const ReturnsPage = safeLazy(() => import("@/features/shop/ReturnsPage"));
+const ReturnRequestPage = safeLazy(() => import("@/features/shop/ReturnRequestPage"));
+const ReturnShipPage = safeLazy(() => import("@/features/shop/ReturnShipPage"));
 const CookiesPage = safeLazy(() => import("@/features/shop/CookiesPage"));
 const ForgotPasswordPage = safeLazy(() => import("@/features/auth/ForgotPasswordPage").then(m => ({ default: m.ForgotPasswordPage })));
 const SubscriptionConfirmation = safeLazy(() => import("@/features/shop/SubscriptionConfirmation"));
@@ -170,6 +172,8 @@ function App() {
                   <Route path="/condiciones-venta" element={<TermsPage />} />
                   <Route path="/envios" element={<ShippingPage />} />
                   <Route path="/devoluciones" element={<ReturnsPage />} />
+                  <Route path="/devolver/:orderId/envio" element={<ReturnShipPage />} />
+                  <Route path="/devolver/:orderId" element={<ReturnRequestPage />} />
                   <Route path="/favoritos" element={<Navigate to="/cuenta/favoritos" replace />} />
                   <Route path="/cookies" element={<CookiesPage />} />
                   <Route path="/conocenos" element={<ConocenosPage />} />

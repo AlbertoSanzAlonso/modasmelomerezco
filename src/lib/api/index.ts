@@ -19,6 +19,7 @@ import { labels } from './labels';
 import { discountCodes } from './discountCodes';
 import { analytics } from './analytics';
 import { stockMovements } from './stockMovements';
+import { returnsApi as returns } from './returns';
 
 export const api = {
   products,
@@ -41,6 +42,7 @@ export const api = {
   discountCodes,
   analytics,
   stockMovements,
+  returns,
 };
 
 

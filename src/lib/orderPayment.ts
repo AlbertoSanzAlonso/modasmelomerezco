@@ -1,6 +1,7 @@
-import type { Order } from '../types/index.js';
-
-type OrderPaymentFields = Pick<Order, 'order_status' | 'payment_status'>;
+type OrderPaymentFields = {
+  order_status?: string | null;
+  payment_status?: string | null;
+};
 
 /** Pago confirmado (webhook Redsys u otro). */
 export function isOrderPaid(order: OrderPaymentFields): boolean {

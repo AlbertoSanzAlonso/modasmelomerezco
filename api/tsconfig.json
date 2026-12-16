@@ -19,6 +19,12 @@
     "../src/lib/orderEmailHtml.ts",
     "../src/lib/orderPricing.ts",
     "../src/lib/orderPayment.ts",
+    "../src/lib/orderCancel.ts",
+    "../src/lib/orderFulfillment.ts",
+    "../src/lib/orderReturn.ts",
+    "../src/lib/returnTokens.ts",
+    "../src/lib/returnLinks.ts",
+    "../src/lib/stockMovementLog.ts",
     "../src/lib/emails/**/*.ts"
   ]
 }

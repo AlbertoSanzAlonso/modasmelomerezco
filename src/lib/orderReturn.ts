@@ -47,14 +47,7 @@ export function canCustomerRequestReturn(
   order: ReturnOrderFields,
   activeReturn?: Pick<ReturnRequest, 'status'> | null,
 ): boolean {
-  if (
-    !isOrderPaid({
-      order_status: order.order_status as Order['order_status'] | undefined,
-      payment_status: order.payment_status as Order['payment_status'] | undefined,
-    })
-  ) {
-    return false;
-  }
+  if (!isOrderPaid(order)) return false;
   const payment = String(order.payment_status || '').toLowerCase();
   if (payment === 'refunded') return false;
   if (order.order_status === 'Cancelled') return false;

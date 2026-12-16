@@ -281,23 +281,24 @@ async function handleSendPaymentReminder(
   }
 
   const result = await sendCustomerPaymentReminderEmail(typed);
-  res.status(result.ok ? 200 : 500).setHeader('Content-Type', 'text/html; charset=utf-8');
-  if (result.ok) {
+  if (result.ok === false) {
+    res.status(500).setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(
       htmlPage(
-        'Aviso enviado',
-        `Se ha enviado el correo de pago a <strong>${result.email}</strong>.`,
-        true,
+        'No se pudo enviar',
+        result.error || 'Error desconocido al enviar el correo.',
+        false,
       ),
     );
     return;
   }
 
+  res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(
     htmlPage(
-      'No se pudo enviar',
-      result.error || 'Error desconocido al enviar el correo.',
-      false,
+      'Aviso enviado',
+      `Se ha enviado el correo de pago a <strong>${result.email}</strong>.`,
+      true,
     ),
   );
 }
@@ -365,7 +366,7 @@ async function executeOrderRefund(
     redsysOrder,
     amountEuros: Number(order.total_amount || 0),
   });
-  if (!refund.ok) {
+  if (refund.ok === false) {
     return { ok: false, status: 502, message: refund.error };
   }
 
@@ -438,12 +439,13 @@ async function handleRequestCancel(
   }
 
   const result = await markCancelRequestedAndNotifyAdmin(supabase, order as Order);
-  res.status(result.ok ? 200 : 400).setHeader('Content-Type', 'text/html; charset=utf-8');
-  if (!result.ok) {
+  if (result.ok === false) {
+    res.status(400).setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(htmlPage('No se pudo solicitar', result.error, false));
     return;
   }
 
+  res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(
     htmlPage(
       result.already ? 'Solicitud ya enviada' : 'Solicitud enviada',
@@ -494,15 +496,14 @@ async function handleApproveCancelRefund(
   }
 
   const result = await executeOrderRefund(supabase, order as Order);
-  res
-    .status(result.ok ? 200 : result.status)
-    .setHeader('Content-Type', 'text/html; charset=utf-8');
-  if (!result.ok) {
+  if (result.ok === false) {
+    res.status(result.status).setHeader('Content-Type', 'text/html; charset=utf-8');
     res.send(htmlPage('No se pudo devolver', result.message, false));
     return;
   }
 
   const shortId = orderId.split('-')[0].toUpperCase();
+  res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8');
   res.send(
     htmlPage(
       'Devolución hecha',
@@ -660,7 +661,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       // Sin sesión: el UUID del pedido (de la página de confirmación) actúa como capacidad.
 
       const result = await markCancelRequestedAndNotifyAdmin(supabase, typed);
-      if (!result.ok) {
+      if (result.ok === false) {
         return res.status(400).json({ message: result.error });
       }
       return res.status(200).json({ success: true, already: Boolean(result.already) });
@@ -668,7 +669,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
     if (action === 'refund') {
       const auth = await requireAdmin(req);
-      if (!auth.ok) {
+      if (auth.ok === false) {
         return res.status(auth.status).json({ message: auth.message });
       }
       if (!orderId) {
@@ -686,7 +687,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const result = await executeOrderRefund(supabase, order as Order);
-      if (!result.ok) {
+      if (result.ok === false) {
         return res.status(result.status).json({ success: false, message: result.message });
       }
 

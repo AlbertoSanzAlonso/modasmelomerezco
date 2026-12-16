@@ -669,7 +669,8 @@ async function handleAdminList(
   return { ok: true, returns };
 }
 
-export default async function handler(req: VercelRequest, res: VercelResponse) {
+/** Montado en notify-admin-order (Hobby: máx. 12 functions). */
+export async function handleReturns(req: VercelRequest, res: VercelResponse) {
   const supabase = getSupabase();
   if (!supabase) {
     return res.status(500).json({ ok: false, message: 'Base de datos no configurada' });

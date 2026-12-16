@@ -22,6 +22,10 @@
   ],
   "rewrites": [
     {
+      "source": "/api/returns",
+      "destination": "/api/notify-admin-order?handler=returns"
+    },
+    {
       "source": "/api/admin-analytics",
       "destination": "/api/notify-admin-order"
     },

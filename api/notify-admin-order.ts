@@ -16,6 +16,7 @@ import { isOrderPaid } from '../src/lib/orderPayment.js';
 import { getOrderContact } from '../src/lib/orderContact.js';
 import { handleAdminAnalytics, requireAdmin } from './_adminAnalytics.js';
 import { refundViaRedsys } from './_redsysRefund.js';
+import { handleReturns } from './_returns.js';
 
 const UNPAID_RETRY_WINDOW_MS = 2 * 60 * 60 * 1000; // 2 horas
 const UNPAID_DIGEST_AGE_MS = 30 * 60 * 1000; // 30 minutos
@@ -514,8 +515,8 @@ async function handleApproveCancelRefund(
 }
 
 /**
- * POST: aviso de nuevo pedido al admin, check-unpaid, refund, request-cancel.
- * GET: botones email (reminder/cancel/approve), digest unpaid (cron), o analíticas.
+ * POST: aviso de nuevo pedido al admin, check-unpaid, refund, request-cancel, returns.
+ * GET: botones email (reminder/cancel/approve), digest unpaid (cron), analíticas o returns.
  * Un solo endpoint para no superar el límite Hobby (máx. 12 functions).
  */
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -528,6 +529,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
+  }
+
+  // /api/returns → rewrite a este handler (?handler=returns)
+  if (firstQuery(req.query.handler as string | string[] | undefined) === 'returns') {
+    return handleReturns(req, res);
   }
 
   if (req.method === 'GET') {

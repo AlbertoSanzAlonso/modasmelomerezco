@@ -245,7 +245,11 @@ const ReturnRequestPage: FC = () => {
                           <p className="text-sm font-bold uppercase text-secondary tracking-tight">
                             {item.name}
                           </p>
-                          <OrderItemVariantInfo size={item.size} color={item.color} />
+                          <OrderItemVariantInfo
+                            size={item.size}
+                            color={item.color}
+                            productName={item.name}
+                          />
                           <p className="text-xs text-secondary/50 mt-1">
                             {Number(item.price).toFixed(2)} € · máx. {item.quantity} ud.
                           </p>

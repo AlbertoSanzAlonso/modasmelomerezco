@@ -4,6 +4,7 @@ import { formatOrderItemColorLabel, normalizeSize } from '@/lib/productVariants'
 interface OrderItemVariantInfoProps {
   size?: string;
   color?: string | null;
+  productName?: string | null;
   quantity?: number;
   className?: string;
 }
@@ -12,10 +13,11 @@ interface OrderItemVariantInfoProps {
 export const OrderItemVariantInfo: React.FC<OrderItemVariantInfoProps> = ({
   size,
   color,
+  productName,
   quantity,
   className = '',
 }) => {
-  const colorLabel = formatOrderItemColorLabel(color);
+  const colorLabel = formatOrderItemColorLabel(color, productName);
 
   const sizeLabel = normalizeSize(size);
 

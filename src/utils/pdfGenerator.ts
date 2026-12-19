@@ -11,7 +11,7 @@ import {
   orderHasDiscount,
 } from '@/lib/orderPricing';
 import { isStorePickup } from '@/lib/orderFulfillment';
-import { formatOrderItemColorLabel } from '@/lib/productVariants';
+import { formatOrderItemColorLabel, normalizeSize } from '@/lib/productVariants';
 
 export const generateInvoicePDF = async (order: Order, user: { name?: string; surname?: string } | null): Promise<jsPDF> => {
   const doc = new jsPDF({
@@ -79,8 +79,8 @@ export const generateInvoicePDF = async (order: Order, user: { name?: string; su
   
   const tableData = items.map((item) => [
     item.name || `Producto #${item.product_id}`,
-    item.size || '-',
-    formatOrderItemColorLabel(item.color) ?? '-',
+    normalizeSize(item.size) || '-',
+    formatOrderItemColorLabel(item.color, item.name) ?? '-',
     String(item.quantity),
     `${getOrderItemOriginalUnit(item).toFixed(2)}€`,
     `${getOrderItemLineFinal(item).toFixed(2)}€`,

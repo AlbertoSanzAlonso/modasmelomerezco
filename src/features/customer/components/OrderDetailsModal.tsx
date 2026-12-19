@@ -123,7 +123,11 @@ export const OrderDetailsModal: React.FC<OrderDetailsModalProps> = ({
                       </div>
                       <div>
                         <p className="text-xs font-black uppercase tracking-tight">{item.name || `Producto #${item.product_id}`}</p>
-                        <OrderItemVariantInfo size={item.size} color={item.color} />
+                        <OrderItemVariantInfo
+                          size={item.size}
+                          color={item.color}
+                          productName={item.name}
+                        />
                       </div>
                     </div>
                     <OrderLinePricing item={item} showUnitDetail />

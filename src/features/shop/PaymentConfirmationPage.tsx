@@ -256,6 +256,7 @@ const PaymentConfirmationPage = () => {
                         <OrderItemVariantInfo
                           size={item.size}
                           color={item.color}
+                          productName={item.name}
                           quantity={item.quantity}
                         />
                       </div>
